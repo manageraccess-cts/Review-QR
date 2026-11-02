@@ -1141,16 +1141,6 @@ const CreateBusiness = ({
           });
           return;
         }
-        if (
-          formData.selectedQuestions
-            .length !== 6
-        ) {
-          setErrors({
-            questions:
-              "Please select exactly 6 questions.",
-          });
-          return;
-        }
         setStep(3);
         return;
       }
@@ -1176,11 +1166,6 @@ const CreateBusiness = ({
                   id !== questionId
               ),
           };
-        }
-        if (
-          selected.length >= 6
-        ) {
-          return current;
         }
         return {
           ...current,
@@ -1211,20 +1196,8 @@ const CreateBusiness = ({
   const handleGenerateQR =
   async () => {
     if (
-      formData.selectedQuestions
-        .length !== 6
-    ) {
-      setErrors({
-        questions:
-          "Please select exactly 6 questions.",
-      });
-
-      return;
-    }
-
-    if (
-      selectedQuestionObjects
-        .length !== 6
+      selectedQuestionObjects.length !==
+      formData.selectedQuestions.length
     ) {
       setErrors({
         submit:
@@ -1749,7 +1722,7 @@ const CreateBusiness = ({
                   Questions
                 </span>
                 <strong>
-                  6 / 6
+                  {selectedQuestionObjects.length} selected
                 </strong>
               </div>
               <div className="qr-premium-url">
@@ -1917,7 +1890,7 @@ const CreateBusiness = ({
               AI Questions
             </strong>
             <span>
-              Generate 15, choose 6
+              Generate 15, choose as many as you need
             </span>
           </div>
         </div>
@@ -2145,7 +2118,7 @@ const CreateBusiness = ({
                 AI Questions
               </h2>
               <p>
-                Choose exactly 6 questions for this business.
+                Select as many questions as you want for this business.
               </p>
             </div>
           </div>
@@ -2179,11 +2152,11 @@ const CreateBusiness = ({
                     Select questions
                   </strong>
                   <span>
-                    Choose 6 out of {aiQuestions.length}
+                    Choose any number out of {aiQuestions.length}
                   </span>
                 </div>
                 <div className="questions-selection-count">
-                  {formData.selectedQuestions.length} / 6
+                  {formData.selectedQuestions.length} / {aiQuestions.length} selected
                 </div>
               </div>
               <div className="ai-question-list">
@@ -2242,10 +2215,7 @@ const CreateBusiness = ({
               type="button"
               className="generate-questions-button"
               onClick={handleContinue}
-              disabled={
-                isGeneratingQuestions ||
-                formData.selectedQuestions.length !== 6
-              }
+              disabled={isGeneratingQuestions}
             >
               Continue
               <Icon
@@ -2545,12 +2515,12 @@ const CreateBusiness = ({
           </h3>
 
           <p>
-            These 6 questions will be stored with this business and shown to customers scanning its QR code.
+These {selectedQuestionObjects.length} questions will be stored with this business and shown to customers scanning its QR code.
           </p>
         </div>
 
         <span>
-          6 / 6
+          {selectedQuestionObjects.length} selected
         </span>
       </div>
 
