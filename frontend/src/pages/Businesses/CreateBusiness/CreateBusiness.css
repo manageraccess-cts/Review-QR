@@ -6504,3 +6504,56 @@ span {
     top: 79% !important;
   }
 }
+
+
+/* =========================================
+   BUSINESS NAME - TEMPLATE-SPECIFIC PLACEMENT
+   Keeps the name below the QR frame and above the review prompt.
+========================================= */
+
+.create-business-page .qr-template-preview > .qr-template-business-name {
+  position: absolute !important;
+  z-index: 4 !important;
+  left: 6% !important;
+  width: 88% !important;
+  display: block !important;
+  margin: 0 !important;
+  padding: 0 4px !important;
+  text-align: center !important;
+  font-family: Arial, sans-serif !important;
+  font-size: clamp(11px, 1.7vw, 20px) !important;
+  line-height: 1.2 !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.01em !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  pointer-events: none !important;
+}
+
+.create-business-page .qr-template-color .qr-template-business-name {
+  top: 75.5% !important;
+  color: #ffffff !important;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.55) !important;
+}
+.create-business-page .qr-template-black .qr-template-business-name {
+  top: 75.5% !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7) !important;
+}
+
+.create-business-page .qr-template-wave .qr-template-business-name {
+  top: 74% !important;
+  color: #202a3a !important;
+  text-shadow: none !important;
+}
+/* Move the review prompt lower to give the business name clear separation. */
+.create-business-page .qr-template-preview > .qr-template-footer {
+  top: 83% !important;
+}
+
+@media (max-width: 700px) {
+  .create-business-page .qr-template-preview > .qr-template-business-name {
+    font-size: clamp(10px, 2.5vw, 16px) !important;
+  }
+}

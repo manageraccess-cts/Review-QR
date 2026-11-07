@@ -1194,116 +1194,116 @@ const CreateBusiness = ({
     setStep(2);
   };
   const handleGenerateQR =
-  async () => {
-    if (
-      selectedQuestionObjects.length !==
-      formData.selectedQuestions.length
-    ) {
-      setErrors({
-        submit:
-          "The selected AI questions could not be prepared. Please go back and select them again.",
-      });
-
-      return;
-    }
-
-    setErrors({});
-    setIsGeneratingQR(true);
-    setQrGenerated(false);
-
-    try {
-      const business =
-        await addBusiness({
-          name:
-            formData.name.trim(),
-
-          category:
-            formData.category,
-
-          businessType:
-            formData.businessType,
-
-          specialization:
-            selectedSpecialization,
-
-          phone:
-            formData.phone?.trim?.() ||
-            "",
-
-          address:
-            formData.address?.trim?.() ||
-            "",
-
-          googleReviewUrl:
-            formData.googleReviewUrl.trim(),
-
-          selectedQuestions:
-            selectedQuestionObjects,
-
-          status:
-            "Active",
-
-          qrStatus:
-            "Generating",
+    async () => {
+      if (
+        selectedQuestionObjects.length !==
+        formData.selectedQuestions.length
+      ) {
+        setErrors({
+          submit:
+            "The selected AI questions could not be prepared. Please go back and select them again.",
         });
 
-      setCreatedBusiness(
-        business
-      );
-
-      /*
-       * QR generation is complete.
-       * Update the business status from
-       * "Generating" to "Generated".
-       */
-      try {
-        const generatedBusiness =
-          await updateBusiness(
-            business.id,
-            {
-              qrStatus:
-                "Generated",
-            }
-          );
-
-        setCreatedBusiness(
-          generatedBusiness?.data ||
-            generatedBusiness ||
-            business
-        );
-      } catch (updateError) {
-        console.error(
-          "Failed to update QR status:",
-          updateError
-        );
+        return;
       }
 
-      setQrGenerated(
-        true
-      );
+      setErrors({});
+      setIsGeneratingQR(true);
+      setQrGenerated(false);
 
-    } catch (error) {
-      console.error(
-        "Business creation failed:",
-        error
-      );
+      try {
+        const business =
+          await addBusiness({
+            name:
+              formData.name.trim(),
 
-      setErrors({
-        submit:
-          error.message ||
-          "Unable to create business. Please try again.",
-      });
-    } finally {
-      setIsGeneratingQR(false);
-    }
-  };
+            category:
+              formData.category,
+
+            businessType:
+              formData.businessType,
+
+            specialization:
+              selectedSpecialization,
+
+            phone:
+              formData.phone?.trim?.() ||
+              "",
+
+            address:
+              formData.address?.trim?.() ||
+              "",
+
+            googleReviewUrl:
+              formData.googleReviewUrl.trim(),
+
+            selectedQuestions:
+              selectedQuestionObjects,
+
+            status:
+              "Active",
+
+            qrStatus:
+              "Generating",
+          });
+
+        setCreatedBusiness(
+          business
+        );
+
+        /*
+         * QR generation is complete.
+         * Update the business status from
+         * "Generating" to "Generated".
+         */
+        try {
+          const generatedBusiness =
+            await updateBusiness(
+              business.id,
+              {
+                qrStatus:
+                  "Generated",
+              }
+            );
+
+          setCreatedBusiness(
+            generatedBusiness?.data ||
+            generatedBusiness ||
+            business
+          );
+        } catch (updateError) {
+          console.error(
+            "Failed to update QR status:",
+            updateError
+          );
+        }
+
+        setQrGenerated(
+          true
+        );
+
+      } catch (error) {
+        console.error(
+          "Business creation failed:",
+          error
+        );
+
+        setErrors({
+          submit:
+            error.message ||
+            "Unable to create business. Please try again.",
+        });
+      } finally {
+        setIsGeneratingQR(false);
+      }
+    };
   const qrUrl =
     createdBusiness
       ? `${window.location.origin}/r/${createdBusiness.id}`
       : "";
   const copyQrUrl =
     async () => {
-      
+
       if (!qrUrl) {
         return;
       }
@@ -1417,6 +1417,42 @@ const CreateBusiness = ({
       });
       context.restore();
 
+      // Place the business name below the QR frame, matching each template.
+      context.save();
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+
+      const businessName = String(createdBusiness.name || "Business");
+      const maxNameWidth = w * 0.88;
+      let nameFontSize = Math.round(w * 0.026);
+      context.font = `800 ${nameFontSize}px Arial, sans-serif`;
+
+      while (
+        context.measureText(businessName).width > maxNameWidth &&
+        nameFontSize > 12
+      ) {
+        nameFontSize -= 1;
+        context.font = `800 ${nameFontSize}px Arial, sans-serif`;
+      }
+
+      const businessNameY = isWaveTemplate
+        ? h * 0.765
+        : isBlackTemplate
+          ? h * 0.755
+          : h * 0.755;
+
+          context.fillStyle =
+          selectedQrTemplate === "color" || selectedQrTemplate === "wave"
+            ? "#202a3a"
+            : "#ffffff";
+      context.shadowColor = selectedQrTemplate === "color"
+        ? "transparent"
+        : "rgba(0,0,0,0.55)";
+      context.shadowBlur = w * 0.003;
+      context.shadowOffsetY = 1;
+      context.fillText(businessName, centerX, businessNameY, maxNameWidth);
+      context.restore();
+
       // Match the responsive preview: QR width is 30% of the full image.
       // The Wave template's frame sits higher than the Color and Black frames.
       const qrBoxWidth = w * 0.55;
@@ -1449,12 +1485,12 @@ const CreateBusiness = ({
       context.shadowBlur = w * 0.004;
       context.shadowOffsetY = 1;
       context.font = `600 ${Math.round(w * 0.047)}px Arial, sans-serif`;
-      context.fillText("Please take a moment to give", centerX, h * 0.805);
-      context.fillText("us a Google Review!", centerX, h * 0.838);
+      context.fillText("Please take a moment to give", centerX, h * 0.835);
+      context.fillText("us a Google Review!", centerX, h * 0.866);
       context.shadowBlur = 0;
       context.fillStyle = "#fbbc05";
       context.font = `700 ${Math.round(w * 0.057)}px Arial, sans-serif`;
-      context.fillText("★★★★★", centerX, h * 0.870);
+      context.fillText("★★★★★", centerX, h * 0.902);
       context.restore();
 
       const blob = await new Promise((resolve) =>
@@ -1627,6 +1663,9 @@ const CreateBusiness = ({
                   <span className="qr-template-google" aria-label="Google">
                     <span>G</span><span>o</span><span>o</span><span>g</span><span>l</span><span>e</span>
                   </span>
+                </div>
+                <div className="qr-template-business-name">
+                  {createdBusiness.name}
                 </div>
                 <div className="qr-template-code-overlay">
                   <QRCodeSVG
@@ -1849,8 +1888,8 @@ const CreateBusiness = ({
       <div className="create-stepper">
         <div
           className={`create-step ${step >= 1
-              ? "active"
-              : ""
+            ? "active"
+            : ""
             } ${step > 1
               ? "completed"
               : ""
@@ -1873,8 +1912,8 @@ const CreateBusiness = ({
         <div className="create-step-line" />
         <div
           className={`create-step ${step >= 2
-              ? "active"
-              : ""
+            ? "active"
+            : ""
             } ${step > 2
               ? "completed"
               : ""
@@ -1897,8 +1936,8 @@ const CreateBusiness = ({
         <div className="create-step-line" />
         <div
           className={`create-step ${step >= 3
-              ? "active"
-              : ""
+            ? "active"
+            : ""
             }`}
         >
           <div className="create-step-number">
@@ -2168,8 +2207,8 @@ const CreateBusiness = ({
                       className={`ai-question-item ${formData.selectedQuestions.includes(
                         question.id
                       )
-                          ? "selected"
-                          : ""
+                        ? "selected"
+                        : ""
                         }`}
                       onClick={() =>
                         handleQuestionToggle(
@@ -2185,10 +2224,10 @@ const CreateBusiness = ({
                           {question.question}
                         </strong>
                         <span className="ai-question-content">
-  <strong>
-    {question.question}
-  </strong>
-</span>
+                          <strong>
+                            {question.question}
+                          </strong>
+                        </span>
                       </span>
                       <span className="ai-question-check">
                         {formData.selectedQuestions.includes(
@@ -2226,364 +2265,364 @@ const CreateBusiness = ({
           </div>
         </section>
       )}
-     {step === 3 && (
-  <section
-    className="create-business-card"
-    style={{
-      padding: "24px",
-    }}
-  >
-    <div className="create-card-heading">
-      <div className="create-heading-icon">
-        <Icon
-          name="review"
-          size={22}
-        />
-      </div>
-
-      <div>
-        <h2>
-          Review & Generate QR
-        </h2>
-
-        <p>
-          Confirm the details before creating the review QR experience.
-        </p>
-      </div>
-    </div>
-
-    {/* BUSINESS INFORMATION */}
-
-    <div
-      className="review-summary"
-      style={{
-        marginTop: "18px",
-        padding: "18px",
-        width: "100%",
-        boxSizing: "border-box",
-      }}
-    >
-      <h3
-        style={{
-          margin: "0 0 14px 0",
-          padding: 0,
-          fontSize: "15px",
-          fontWeight: 800,
-          color: "#1d2e4d",
-        }}
-      >
-        Business Information
-      </h3>
-
-      <div
-        style={{
-          width: "100%",
-          display: "grid",
-          gridTemplateColumns:
-            "repeat(2, minmax(0, 1fr))",
-          gap: "12px",
-          boxSizing: "border-box",
-        }}
-      >
-
-        {/* BUSINESS NAME */}
-
-        <div
+      {step === 3 && (
+        <section
+          className="create-business-card"
           style={{
-            minWidth: 0,
-            padding: "13px 15px",
-            border: "1px solid #e3eaf4",
-            borderRadius: "10px",
-            background: "#ffffff",
-            boxSizing: "border-box",
+            padding: "24px",
           }}
         >
-          <span
-            style={{
-              display: "block",
-              margin: 0,
-              fontSize: "10px",
-              lineHeight: "1.4",
-              color: "#8998b0",
-              fontWeight: 600,
-            }}
-          >
-            Business Name
-          </span>
+          <div className="create-card-heading">
+            <div className="create-heading-icon">
+              <Icon
+                name="review"
+                size={22}
+              />
+            </div>
 
-          <strong
-            style={{
-              display: "block",
-              marginTop: "5px",
-              fontSize: "12px",
-              lineHeight: "1.4",
-              color: "#34445f",
-              fontWeight: 700,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {formData.name}
-          </strong>
-        </div>
-
-        {/* CATEGORY */}
-
-        <div
-          style={{
-            minWidth: 0,
-            padding: "13px 15px",
-            border: "1px solid #e3eaf4",
-            borderRadius: "10px",
-            background: "#ffffff",
-            boxSizing: "border-box",
-          }}
-        >
-          <span
-            style={{
-              display: "block",
-              margin: 0,
-              fontSize: "10px",
-              lineHeight: "1.4",
-              color: "#8998b0",
-              fontWeight: 600,
-            }}
-          >
-            Category
-          </span>
-
-          <strong
-            style={{
-              display: "block",
-              marginTop: "5px",
-              fontSize: "12px",
-              lineHeight: "1.4",
-              color: "#34445f",
-              fontWeight: 700,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {formData.category}
-          </strong>
-        </div>
-
-        {/* BUSINESS TYPE */}
-
-        <div
-          style={{
-            minWidth: 0,
-            padding: "13px 15px",
-            border: "1px solid #e3eaf4",
-            borderRadius: "10px",
-            background: "#ffffff",
-            boxSizing: "border-box",
-          }}
-        >
-          <span
-            style={{
-              display: "block",
-              margin: 0,
-              fontSize: "10px",
-              lineHeight: "1.4",
-              color: "#8998b0",
-              fontWeight: 600,
-            }}
-          >
-            Business Type
-          </span>
-
-          <strong
-            style={{
-              display: "block",
-              marginTop: "5px",
-              fontSize: "12px",
-              lineHeight: "1.4",
-              color: "#34445f",
-              fontWeight: 700,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {formData.businessType}
-          </strong>
-        </div>
-
-        {/* SPECIALIZATION */}
-
-        <div
-          style={{
-            minWidth: 0,
-            padding: "13px 15px",
-            border: "1px solid #e3eaf4",
-            borderRadius: "10px",
-            background: "#ffffff",
-            boxSizing: "border-box",
-          }}
-        >
-          <span
-            style={{
-              display: "block",
-              margin: 0,
-              fontSize: "10px",
-              lineHeight: "1.4",
-              color: "#8998b0",
-              fontWeight: 600,
-            }}
-          >
-            Specialization
-          </span>
-
-          <strong
-            style={{
-              display: "block",
-              marginTop: "5px",
-              fontSize: "12px",
-              lineHeight: "1.4",
-              color: "#34445f",
-              fontWeight: 700,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {selectedSpecialization}
-          </strong>
-        </div>
-
-        {/* GOOGLE REVIEW URL */}
-
-        <div
-          style={{
-            gridColumn: "1 / -1",
-            minWidth: 0,
-            padding: "13px 15px",
-            border: "1px solid #e3eaf4",
-            borderRadius: "10px",
-            background: "#ffffff",
-            boxSizing: "border-box",
-          }}
-        >
-          <span
-            style={{
-              display: "block",
-              margin: 0,
-              fontSize: "10px",
-              lineHeight: "1.4",
-              color: "#8998b0",
-              fontWeight: 600,
-            }}
-          >
-            Google Review URL
-          </span>
-
-          <strong
-            style={{
-              display: "block",
-              marginTop: "5px",
-              fontSize: "12px",
-              lineHeight: "1.4",
-              color: "#34445f",
-              fontWeight: 700,
-              overflow: "hidden",
-              textOverflow: "ellipsis",
-              whiteSpace: "nowrap",
-            }}
-          >
-            {formData.googleReviewUrl}
-          </strong>
-        </div>
-
-      </div>
-    </div>
-
-    {/* SELECTED QUESTIONS */}
-
-    <div
-      className="review-selected-questions"
-      style={{
-        marginTop: "18px",
-      }}
-    >
-      <div className="review-selected-header">
-        <div>
-          <h3>
-            Selected AI Questions
-          </h3>
-
-          <p>
-These {selectedQuestionObjects.length} questions will be stored with this business and shown to customers scanning its QR code.
-          </p>
-        </div>
-
-        <span>
-          {selectedQuestionObjects.length} selected
-        </span>
-      </div>
-
-      <div className="review-question-grid">
-        {selectedQuestionObjects.map(
-          (question, index) => (
-            <div
-              className="review-question"
-              key={question.id}
-            >
-              <span>
-                {String(index + 1).padStart(
-                  2,
-                  "0"
-                )}
-              </span>
+            <div>
+              <h2>
+                Review & Generate QR
+              </h2>
 
               <p>
-                {question.question}
+                Confirm the details before creating the review QR experience.
               </p>
             </div>
-          )
-        )}
-      </div>
-    </div>
+          </div>
 
-    {errors.submit && (
-      <div className="create-question-error">
-        {errors.submit}
-      </div>
-    )}
+          {/* BUSINESS INFORMATION */}
 
-    <div className="create-card-footer">
-      <button
-        type="button"
-        className="create-cancel-button"
-        onClick={handleBack}
-      >
-        Back
-      </button>
+          <div
+            className="review-summary"
+            style={{
+              marginTop: "18px",
+              padding: "18px",
+              width: "100%",
+              boxSizing: "border-box",
+            }}
+          >
+            <h3
+              style={{
+                margin: "0 0 14px 0",
+                padding: 0,
+                fontSize: "15px",
+                fontWeight: 800,
+                color: "#1d2e4d",
+              }}
+            >
+              Business Information
+            </h3>
 
-      <button
-        type="button"
-        className="generate-qr-button"
-        onClick={handleGenerateQR}
-        disabled={isGeneratingQR}
-      >
-        <Icon
-          name="qr"
-          size={17}
-          strokeWidth={2}
-        />
+            <div
+              style={{
+                width: "100%",
+                display: "grid",
+                gridTemplateColumns:
+                  "repeat(2, minmax(0, 1fr))",
+                gap: "12px",
+                boxSizing: "border-box",
+              }}
+            >
 
-        Generate QR
+              {/* BUSINESS NAME */}
 
-        <Icon
-          name="arrow"
-          size={15}
-        />
-      </button>
-    </div>
-  </section>
-)}
+              <div
+                style={{
+                  minWidth: 0,
+                  padding: "13px 15px",
+                  border: "1px solid #e3eaf4",
+                  borderRadius: "10px",
+                  background: "#ffffff",
+                  boxSizing: "border-box",
+                }}
+              >
+                <span
+                  style={{
+                    display: "block",
+                    margin: 0,
+                    fontSize: "10px",
+                    lineHeight: "1.4",
+                    color: "#8998b0",
+                    fontWeight: 600,
+                  }}
+                >
+                  Business Name
+                </span>
+
+                <strong
+                  style={{
+                    display: "block",
+                    marginTop: "5px",
+                    fontSize: "12px",
+                    lineHeight: "1.4",
+                    color: "#34445f",
+                    fontWeight: 700,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {formData.name}
+                </strong>
+              </div>
+
+              {/* CATEGORY */}
+
+              <div
+                style={{
+                  minWidth: 0,
+                  padding: "13px 15px",
+                  border: "1px solid #e3eaf4",
+                  borderRadius: "10px",
+                  background: "#ffffff",
+                  boxSizing: "border-box",
+                }}
+              >
+                <span
+                  style={{
+                    display: "block",
+                    margin: 0,
+                    fontSize: "10px",
+                    lineHeight: "1.4",
+                    color: "#8998b0",
+                    fontWeight: 600,
+                  }}
+                >
+                  Category
+                </span>
+
+                <strong
+                  style={{
+                    display: "block",
+                    marginTop: "5px",
+                    fontSize: "12px",
+                    lineHeight: "1.4",
+                    color: "#34445f",
+                    fontWeight: 700,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {formData.category}
+                </strong>
+              </div>
+
+              {/* BUSINESS TYPE */}
+
+              <div
+                style={{
+                  minWidth: 0,
+                  padding: "13px 15px",
+                  border: "1px solid #e3eaf4",
+                  borderRadius: "10px",
+                  background: "#ffffff",
+                  boxSizing: "border-box",
+                }}
+              >
+                <span
+                  style={{
+                    display: "block",
+                    margin: 0,
+                    fontSize: "10px",
+                    lineHeight: "1.4",
+                    color: "#8998b0",
+                    fontWeight: 600,
+                  }}
+                >
+                  Business Type
+                </span>
+
+                <strong
+                  style={{
+                    display: "block",
+                    marginTop: "5px",
+                    fontSize: "12px",
+                    lineHeight: "1.4",
+                    color: "#34445f",
+                    fontWeight: 700,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {formData.businessType}
+                </strong>
+              </div>
+
+              {/* SPECIALIZATION */}
+
+              <div
+                style={{
+                  minWidth: 0,
+                  padding: "13px 15px",
+                  border: "1px solid #e3eaf4",
+                  borderRadius: "10px",
+                  background: "#ffffff",
+                  boxSizing: "border-box",
+                }}
+              >
+                <span
+                  style={{
+                    display: "block",
+                    margin: 0,
+                    fontSize: "10px",
+                    lineHeight: "1.4",
+                    color: "#8998b0",
+                    fontWeight: 600,
+                  }}
+                >
+                  Specialization
+                </span>
+
+                <strong
+                  style={{
+                    display: "block",
+                    marginTop: "5px",
+                    fontSize: "12px",
+                    lineHeight: "1.4",
+                    color: "#34445f",
+                    fontWeight: 700,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {selectedSpecialization}
+                </strong>
+              </div>
+
+              {/* GOOGLE REVIEW URL */}
+
+              <div
+                style={{
+                  gridColumn: "1 / -1",
+                  minWidth: 0,
+                  padding: "13px 15px",
+                  border: "1px solid #e3eaf4",
+                  borderRadius: "10px",
+                  background: "#ffffff",
+                  boxSizing: "border-box",
+                }}
+              >
+                <span
+                  style={{
+                    display: "block",
+                    margin: 0,
+                    fontSize: "10px",
+                    lineHeight: "1.4",
+                    color: "#8998b0",
+                    fontWeight: 600,
+                  }}
+                >
+                  Google Review URL
+                </span>
+
+                <strong
+                  style={{
+                    display: "block",
+                    marginTop: "5px",
+                    fontSize: "12px",
+                    lineHeight: "1.4",
+                    color: "#34445f",
+                    fontWeight: 700,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {formData.googleReviewUrl}
+                </strong>
+              </div>
+
+            </div>
+          </div>
+
+          {/* SELECTED QUESTIONS */}
+
+          <div
+            className="review-selected-questions"
+            style={{
+              marginTop: "18px",
+            }}
+          >
+            <div className="review-selected-header">
+              <div>
+                <h3>
+                  Selected AI Questions
+                </h3>
+
+                <p>
+                  These {selectedQuestionObjects.length} questions will be stored with this business and shown to customers scanning its QR code.
+                </p>
+              </div>
+
+              <span>
+                {selectedQuestionObjects.length} selected
+              </span>
+            </div>
+
+            <div className="review-question-grid">
+              {selectedQuestionObjects.map(
+                (question, index) => (
+                  <div
+                    className="review-question"
+                    key={question.id}
+                  >
+                    <span>
+                      {String(index + 1).padStart(
+                        2,
+                        "0"
+                      )}
+                    </span>
+
+                    <p>
+                      {question.question}
+                    </p>
+                  </div>
+                )
+              )}
+            </div>
+          </div>
+
+          {errors.submit && (
+            <div className="create-question-error">
+              {errors.submit}
+            </div>
+          )}
+
+          <div className="create-card-footer">
+            <button
+              type="button"
+              className="create-cancel-button"
+              onClick={handleBack}
+            >
+              Back
+            </button>
+
+            <button
+              type="button"
+              className="generate-qr-button"
+              onClick={handleGenerateQR}
+              disabled={isGeneratingQR}
+            >
+              <Icon
+                name="qr"
+                size={17}
+                strokeWidth={2}
+              />
+
+              Generate QR
+
+              <Icon
+                name="arrow"
+                size={15}
+              />
+            </button>
+          </div>
+        </section>
+      )}
       {categoryManager.open && (
         <div
           role="dialog"

@@ -190,6 +190,40 @@ const Businesses = ({ onNavigate }) => {
       context.fillRect(qrX - qrPadding, qrY - qrPadding, qrSize + qrPadding * 2, qrSize + qrPadding * 2);
       context.drawImage(qrImage, qrX, qrY, qrSize, qrSize);
 
+      // Draw the business name on the QR poster.
+      context.save();
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+
+      const businessName = String(business.name || "Business");
+      const maxNameWidth = w * 0.88;
+      let nameFontSize = Math.round(w * 0.026);
+
+      context.font = `800 ${nameFontSize}px Arial, sans-serif`;
+
+      while (
+        context.measureText(businessName).width > maxNameWidth &&
+        nameFontSize > 12
+      ) {
+        nameFontSize--;
+        context.font = `800 ${nameFontSize}px Arial, sans-serif`;
+      }
+
+      context.fillStyle = isWaveTemplate ? "#202a3a" : "#ffffff";
+      context.shadowColor = isWaveTemplate
+        ? "transparent"
+        : "rgba(0,0,0,0.55)";
+      context.shadowBlur = w * 0.003;
+
+      context.fillText(
+        businessName,
+        centerX,
+        h * (isWaveTemplate ? 0.74 : 0.755),
+        maxNameWidth
+      );
+
+      context.restore();
+
       // Review message with a little line spacing and five stars.
       context.save();
       context.textAlign = "center";
@@ -265,7 +299,7 @@ const Businesses = ({ onNavigate }) => {
     setDeleteTarget(business);
   };
 
-  
+
   const closeDeleteConfirmation = () => {
     if (deletingId) return;
 
@@ -296,7 +330,7 @@ const Businesses = ({ onNavigate }) => {
     }
   };
 
- 
+
   const handleRefresh = async () => {
     try {
       await refreshBusinesses();
@@ -332,7 +366,7 @@ const Businesses = ({ onNavigate }) => {
 
       setModalError(
         err.message ||
-          "Unable to load business details."
+        "Unable to load business details."
       );
     } finally {
       setModalLoading(false);
@@ -367,7 +401,7 @@ const Businesses = ({ onNavigate }) => {
 
       setModalError(
         err.message ||
-          "Unable to load QR code."
+        "Unable to load QR code."
       );
     } finally {
       setModalLoading(false);
@@ -454,7 +488,7 @@ const Businesses = ({ onNavigate }) => {
 
       setModalError(
         err.message ||
-          "Unable to load business for editing."
+        "Unable to load business for editing."
       );
     } finally {
       setModalLoading(false);
@@ -544,7 +578,7 @@ const Businesses = ({ onNavigate }) => {
 
       setModalError(
         err.message ||
-          "Failed to update business."
+        "Failed to update business."
       );
     } finally {
       setSaving(false);
@@ -1069,7 +1103,7 @@ const Businesses = ({ onNavigate }) => {
                     <td>
 
                       {business.qrStatus ===
-                      "Generated" ? (
+                        "Generated" ? (
 
                         <button
                           type="button"
@@ -1193,7 +1227,7 @@ const Businesses = ({ onNavigate }) => {
                         >
 
                           {deletingId ===
-                          business.id ? (
+                            business.id ? (
 
                             <span className="mini-spinner" />
 
@@ -1227,76 +1261,76 @@ const Businesses = ({ onNavigate }) => {
           {filteredBusinesses.length ===
             0 && (
 
-            <div className="business-empty-state">
+              <div className="business-empty-state">
 
-              <div className="empty-icon">
+                <div className="empty-icon">
 
-                <Icon
-                  name="business"
-                  size={25}
-                />
+                  <Icon
+                    name="business"
+                    size={25}
+                  />
+
+                </div>
+
+
+                <h3>
+
+                  {hasFilters
+                    ? "No businesses found"
+                    : "No businesses yet"}
+
+                </h3>
+
+
+                <p>
+
+                  {hasFilters
+                    ? "Try changing your search or filters."
+                    : "Create your first business to generate a review QR code."}
+
+                </p>
+
+
+                {hasFilters ? (
+
+                  <button
+                    className="empty-clear-button"
+                    type="button"
+                    onClick={() => {
+                      setSearch("");
+                      setCategoryFilter("All");
+                      setStatusFilter("All");
+                    }}
+                  >
+                    Clear Filters
+                  </button>
+
+                ) : (
+
+                  <button
+                    className="empty-create-button"
+                    type="button"
+                    onClick={() =>
+                      onNavigate(
+                        "create-business"
+                      )
+                    }
+                  >
+
+                    <Icon
+                      name="plus"
+                      size={16}
+                    />
+
+                    Generate QR
+
+                  </button>
+
+                )}
 
               </div>
 
-
-              <h3>
-
-                {hasFilters
-                  ? "No businesses found"
-                  : "No businesses yet"}
-
-              </h3>
-
-
-              <p>
-
-                {hasFilters
-                  ? "Try changing your search or filters."
-                  : "Create your first business to generate a review QR code."}
-
-              </p>
-
-
-              {hasFilters ? (
-
-                <button
-                  className="empty-clear-button"
-                  type="button"
-                  onClick={() => {
-                    setSearch("");
-                    setCategoryFilter("All");
-                    setStatusFilter("All");
-                  }}
-                >
-                  Clear Filters
-                </button>
-
-              ) : (
-
-                <button
-                  className="empty-create-button"
-                  type="button"
-                  onClick={() =>
-                    onNavigate(
-                      "create-business"
-                    )
-                  }
-                >
-
-                  <Icon
-                    name="plus"
-                    size={16}
-                  />
-
-                  Generate QR
-
-                </button>
-
-              )}
-
-            </div>
-
-          )}
+            )}
 
         </div>
 
@@ -1513,7 +1547,7 @@ const Businesses = ({ onNavigate }) => {
 
 
                 {selectedBusiness.qrStatus ===
-                "Generated" ? (
+                  "Generated" ? (
 
                   <>
 
@@ -1530,6 +1564,30 @@ const Businesses = ({ onNavigate }) => {
                         <div style={{ position: "absolute", top: "8.5%", left: 0, right: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: 2, pointerEvents: "none" }}>
                           <span style={{ color: selectedQrTemplate === "wave" ? "#202a3a" : "#fff", fontWeight: 800, letterSpacing: ".08em", fontSize: "clamp(8px, 2.5vw, 13px)", textShadow: selectedQrTemplate === "wave" ? "none" : "0 1px 4px #0008" }}>REVIEW US ON</span>
                           <span style={{ fontWeight: 800, fontSize: "clamp(20px, 6vw, 32px)", lineHeight: 1.1, letterSpacing: "-0.04em", fontFamily: "Arial, sans-serif" }} aria-label="Google"><span style={{ color: "#4285F4" }}>G</span><span style={{ color: "#EA4335" }}>o</span><span style={{ color: "#FBBC05" }}>o</span><span style={{ color: "#4285F4" }}>g</span><span style={{ color: "#34A853" }}>l</span><span style={{ color: "#EA4335" }}>e</span></span>
+                        </div>
+                        <div
+                          style={{
+                            position: "absolute",
+                            zIndex: 4,
+                            top: selectedQrTemplate === "wave" ? "72%" : "73%",
+                            left: "6%",
+                            width: "88%",
+                            textAlign: "center",
+                            fontSize: "clamp(10px, 1.4vw, 16px)",
+                            fontWeight: 800,
+                            lineHeight: 1.2,
+                            maxHeight: "28px",
+                            overflow: "hidden",
+                            overflowWrap: "anywhere",
+                            color: selectedQrTemplate === "wave" ? "#202a3a" : "#ffffff",
+                            textShadow:
+                              selectedQrTemplate === "wave"
+                                ? "none"
+                                : "0 2px 4px rgba(0,0,0,0.55)",
+                            pointerEvents: "none",
+                          }}
+                        >
+                          {selectedBusiness.name}
                         </div>
                         <div style={{ position: "absolute", left: "50%", top: selectedQrTemplate === "wave" ? "46%" : "51%", transform: "translate(-50%, -50%)", width: selectedQrTemplate === "wave" ? "40%" : "48%", padding: "1.1%", background: "#fff", boxSizing: "content-box", lineHeight: 0 }}>
                           <QRCodeSVG id={`business-qr-${selectedBusiness.id}`} value={getBusinessReviewUrl(selectedBusiness)} size={240} style={{ width: "100%", height: "auto" }} bgColor="#ffffff" fgColor="#17233e" level="H" includeMargin />
@@ -1577,20 +1635,20 @@ const Businesses = ({ onNavigate }) => {
                           }
                           title={
                             copiedBusinessId ===
-                            selectedBusiness.id
+                              selectedBusiness.id
                               ? "Copied"
                               : "Copy review URL"
                           }
                           aria-label={
                             copiedBusinessId ===
-                            selectedBusiness.id
+                              selectedBusiness.id
                               ? "Copied"
                               : "Copy review URL"
                           }
                         >
 
                           {copiedBusinessId ===
-                          selectedBusiness.id ? (
+                            selectedBusiness.id ? (
                             <>
                               <span aria-hidden="true">
                                 ✓
@@ -1769,7 +1827,7 @@ const Businesses = ({ onNavigate }) => {
 
                         {label ===
                           "Google Review URL" &&
-                        value ? (
+                          value ? (
 
                           <a
                             href={value}
@@ -1805,9 +1863,9 @@ const Businesses = ({ onNavigate }) => {
                   {Array.isArray(
                     selectedBusiness.selectedQuestions
                   ) &&
-                  selectedBusiness
-                    .selectedQuestions
-                    .length > 0 ? (
+                    selectedBusiness
+                      .selectedQuestions
+                      .length > 0 ? (
 
                     <ol>
 
@@ -1821,14 +1879,14 @@ const Businesses = ({ onNavigate }) => {
 
                             const questionText =
                               typeof question ===
-                              "string"
+                                "string"
                                 ? question
                                 : question?.question ||
-                                  question?.text ||
-                                  question?.label ||
-                                  JSON.stringify(
-                                    question
-                                  );
+                                question?.text ||
+                                question?.label ||
+                                JSON.stringify(
+                                  question
+                                );
 
                             return (
 
