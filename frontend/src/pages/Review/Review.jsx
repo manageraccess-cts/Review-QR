@@ -136,6 +136,12 @@ const getQuestionTopic = (question) => {
     return "delivery";
   }
 
+  if (
+    /advocate|advocacy|lawyer|legal|law firm|law office|case|court|litigation|legal advice|legal guidance|documentation/.test(text)
+  ) {
+    return "legal";
+  }
+
   const professionalMatch =
     text.match(
       /\b(dermatologist|doctor|physician|specialist|dentist|therapist|surgeon|nurse|practitioner|clinician|consultant)\b/i
@@ -1314,6 +1320,91 @@ const LIBRARY = {
     ],
   },
 
+
+  comfort: {
+    positive: [
+      "the consultation provided a comfortable setting to discuss my legal concerns",
+      "I felt comfortable discussing the details of my legal matter",
+      "the professional environment made it easier to discuss my situation"
+    ],
+    neutral: [
+      "the consultation setting was suitable for discussing my legal matter",
+      "the environment was adequate for the discussion"
+    ],
+    negative: [
+      "the consultation setting could have been more suitable for discussing my concerns",
+      "I would have appreciated a more comfortable consultation experience"
+    ]
+  },
+
+  ambience: {
+    positive: [
+      "the office provided a professional environment for the consultation",
+      "the office atmosphere was calm and suitable for a legal discussion"
+    ],
+    neutral: [
+      "the office environment was appropriate for the consultation",
+      "the office atmosphere was fairly ordinary"
+    ],
+    negative: [
+      "the office environment could have been more welcoming",
+      "the consultation atmosphere could be improved"
+    ]
+  },
+
+  safety: {
+    positive: [
+      "I felt comfortable discussing my legal concerns in the office",
+      "the consultation provided an appropriate setting for a private discussion"
+    ],
+    neutral: [
+      "the arrangements for discussing my matter were adequate"
+    ],
+    negative: [
+      "I would have appreciated better arrangements for discussing sensitive legal matters"
+    ]
+  },
+
+  quality: {
+    positive: [
+      "the legal guidance was relevant to the concerns I discussed",
+      "the consultation addressed the legal matters I wanted to understand"
+    ],
+    neutral: [
+      "the guidance addressed some of the matters I raised",
+      "the consultation covered the main points"
+    ],
+    negative: [
+      "the guidance did not address all the concerns I raised",
+      "I expected a more detailed discussion of my legal matter"
+    ]
+  },
+
+  location: {
+    positive: [
+      "the office location was convenient for attending the consultation"
+    ],
+    neutral: [
+      "the office location was reasonably convenient"
+    ],
+    negative: [
+      "reaching the office was less convenient than I expected"
+    ]
+  },
+
+  parking: {
+    positive: [
+      "the parking arrangements made attending the consultation convenient"
+    ],
+    neutral: [
+      "the parking arrangements were adequate"
+    ],
+    negative: [
+      "parking near the office was difficult"
+    ]
+  },
+
+
   overall: {
     positive: [
       "I came away with a very positive impression of the visit.",
@@ -2111,50 +2202,305 @@ const Review = () => {
         }
       };
 
-      const getCandidates = (item) => {
-        const topic = item.topic || "overall";
-        const type = item.type || "neutral";
-        const phrases = topicPhrases[topic]?.[type] || topicPhrases.overall[type];
-        const role = roleFromQuestion(item.question);
-        return phrases.map((phrase) => clean(phrase.replace(/\{role\}/g, role)));
-      };
+      
+const businessTypeText = String(
+  business.businessType ||
+  business.type ||
+  business.category ||
+  ""
+).toLowerCase();
 
-      const openingPools = {
-        positive: [
-          `I had a genuinely pleasant visit to ${businessName}.`,
-          `My visit to ${businessName} left a very good impression on me.`,
-          `I was pleasantly surprised by how smoothly everything went at ${businessName}.`,
-          `The time I spent at ${businessName} turned out to be quite enjoyable.`,
-          `There was a lot to like about my visit to ${businessName}.`,
-          `I had a really good visit to ${businessName}.`,
-          `My experience at ${businessName} was a positive one.`,
-          `I was happy with how my visit to ${businessName} turned out.`,
-          `Spending time at ${businessName} was a good experience.`,
-          `I came away from ${businessName} feeling satisfied.`,
-          `Overall, I enjoyed my time at ${businessName}.`,
-          `A few things made my visit to ${businessName} stand out in a good way.`,
-          `I found my experience at ${businessName} better than expected.`,
-          `My time at ${businessName} went well from the start.`,
-          `I had a worthwhile experience at ${businessName}.`,
-        ],
+const specializationText = String(
+  business.specialization || ""
+).toLowerCase();
 
-        neutral: [
-          `My visit to ${businessName} was fairly average.`,
-          `I had a reasonable visit to ${businessName}, although a few things could be better.`,
-          `My visit to ${businessName} had some positives as well as a few areas that need attention.`,
-          `My time at ${businessName} was generally fine, though not perfect.`,
-          `The visit to ${businessName} was decent, with a few areas that could improve.`,
-        ],
+const businessProfile = `${businessTypeText} ${specializationText}`;
 
-        negative: [
-          `My visit to ${businessName} was not quite what I had hoped for.`,
-          `I had a few concerns about my visit to ${businessName}.`,
-          `Unfortunately, my visit to ${businessName} fell short of my expectations.`,
-          `My recent visit to ${businessName} could have been better.`,
-          `I left ${businessName} feeling that a few things needed more attention.`,
-        ],
-      };
+const industry =
+  /advocate|lawyer|legal|law firm|law office/.test(businessProfile)
+    ? "legal"
+    : /salon|beauty parlour|beauty parlor|hair|spa|beauty/.test(businessProfile)
+      ? "salon"
+      : /hospital|clinic|healthcare|health care|medical|dental|doctor/.test(businessProfile)
+        ? "healthcare"
+        : "general";
 
+const industryPhrases = {
+  legal: {
+    doctor: {
+      positive: ["the legal professional handled the discussion professionally"],
+      neutral: ["the legal discussion covered the main points"],
+      negative: ["the legal discussion could have been more thorough"]
+    },
+    doctor_attention: {
+      positive: ["the advocate listened carefully to my legal concerns"],
+      neutral: ["the advocate addressed my main legal concerns"],
+      negative: ["I felt my legal concerns needed more attention"]
+    },
+    legal: {
+      positive: ["the legal guidance was clear and helpful"],
+      neutral: ["the legal guidance covered the basic points"],
+      negative: ["the legal guidance could have been clearer"]
+    },
+    communication: {
+      positive: ["the legal process and next steps were explained clearly"],
+      neutral: ["the main details were explained, although some points needed clarification"],
+      negative: ["I needed clearer explanations about the legal process"]
+    },
+    staff: {
+      positive: ["the legal office team was professional and helpful"],
+      neutral: ["the office team handled my interaction adequately"],
+      negative: ["the office team could have been more responsive"]
+    },
+    service: {
+      positive: ["the legal assistance was handled professionally"],
+      neutral: ["the assistance covered my basic requirements"],
+      negative: ["the legal assistance did not fully meet my expectations"]
+    },
+    cleanliness: {
+      positive: ["the office environment was neat and well maintained"],
+      neutral: ["the office environment was reasonably maintained"],
+      negative: ["the office environment could have been better maintained"]
+    },
+    facilities: {
+      positive: ["the office arrangements were convenient for the consultation"],
+      neutral: ["the office arrangements were adequate"],
+      negative: ["the office arrangements could be improved"]
+    },
+    value: {
+      positive: ["the legal fees were reasonable for the service discussed"],
+      neutral: ["the fee structure was acceptable, although more clarity would help"],
+      negative: ["I would have appreciated clearer information about the legal fees"]
+    },
+    speed: {
+      positive: ["the consultation and communication were handled promptly"],
+      neutral: ["the response time was reasonable"],
+      negative: ["responses and follow-ups took longer than expected"]
+    },
+    booking: {
+      positive: ["arranging the legal consultation was straightforward"],
+      neutral: ["the consultation arrangements were manageable"],
+      negative: ["arranging the consultation could have been smoother"]
+    },
+    billing: {
+      positive: ["the fee details and payment process were clear"],
+      neutral: ["the payment process was manageable"],
+      negative: ["the fee details or payment process needed clearer explanation"]
+    },
+    recommendation: {
+      positive: ["I would recommend the legal office to someone seeking similar legal assistance"],
+      neutral: ["I would consider recommending the office depending on the legal requirements"],
+      negative: ["I would need to see improvements before recommending the legal service"]
+    },
+    overall: {
+      positive: ["my experience in the legal office was positive"],
+      neutral: ["my experience with the legal office was satisfactory overall"],
+      negative: ["my experience with the legal office did not fully meet my expectations"]
+    }
+  },
+
+  salon: {
+    quality: {
+      positive: ["I was pleased with the quality of the salon service"],
+      neutral: ["the salon service quality was satisfactory"],
+      negative: ["the salon service quality could be improved"]
+    },
+    doctor: {
+      positive: ["the stylist understood my preferred look"],
+      neutral: ["the stylist understood most of my preferences"],
+      negative: ["the stylist could have understood my preferences better"]
+    },
+    doctor_attention: {
+      positive: ["the stylist listened carefully to what I wanted"],
+      neutral: ["the stylist understood my main requirements"],
+      negative: ["I felt my styling preferences were not fully understood"]
+    },
+    cleanliness: {
+      positive: ["the salon stations and tools appeared clean and hygienic"],
+      neutral: ["the salon hygiene was acceptable overall"],
+      negative: ["the salon could pay more attention to hygiene"]
+    },
+    staff: {
+      positive: ["the salon staff were friendly and attentive"],
+      neutral: ["the salon staff were reasonably helpful"],
+      negative: ["the salon staff could have been more attentive"]
+    },
+    service: {
+      positive: ["the salon service was handled with care"],
+      neutral: ["the salon service was satisfactory"],
+      negative: ["the salon service did not meet my expectations"]
+    },
+    facilities: {
+      positive: ["the salon setup and equipment were suitable for the service"],
+      neutral: ["the salon setup was adequate"],
+      negative: ["the salon setup and equipment could be improved"]
+    },
+    communication: {
+      positive: ["the stylist explained the service and understood my preferences"],
+      neutral: ["the service details were explained adequately"],
+      negative: ["the service and styling details needed clearer explanation"]
+    },
+    value: {
+      positive: ["the salon pricing felt reasonable for the service"],
+      neutral: ["the pricing was acceptable"],
+      negative: ["the pricing felt high for the service received"]
+    },
+    speed: {
+      positive: ["the salon service was completed in a reasonable time"],
+      neutral: ["the waiting time was manageable"],
+      negative: ["the waiting time was longer than expected"]
+    },
+    booking: {
+      positive: ["booking my salon appointment was easy"],
+      neutral: ["the appointment process was manageable"],
+      negative: ["the appointment process could have been smoother"]
+    },
+    ambience: {
+      positive: ["the salon atmosphere was pleasant"],
+      neutral: ["the salon atmosphere was acceptable"],
+      negative: ["the salon atmosphere could be more welcoming"]
+    },
+    overall: {
+      positive: ["my salon experience was satisfying"],
+      neutral: ["my salon experience was reasonable overall"],
+      negative: ["my salon experience could have been better"]
+    },
+    recommendation: {
+      positive: ["I would recommend this salon to others looking for similar services"],
+      neutral: ["I might recommend the salon depending on the service needed"],
+      negative: ["I would hesitate to recommend the salon without improvements"]
+    }
+  },
+
+  healthcare: {
+    doctor: {
+      positive: ["the doctor handled the consultation professionally"],
+      neutral: ["the consultation addressed my main needs"],
+      negative: ["the consultation could have been more thorough"]
+    },
+    doctor_attention: {
+      positive: ["the doctor listened carefully to my concerns"],
+      neutral: ["the doctor addressed my main concerns"],
+      negative: ["I felt my concerns needed more attention"]
+    },
+    cleanliness: {
+      positive: ["the hospital environment appeared clean and hygienic"],
+      neutral: ["the cleanliness was acceptable overall"],
+      negative: ["the hospital could improve its cleanliness"]
+    },
+    staff: {
+      positive: ["the medical staff were attentive and helpful"],
+      neutral: ["the staff handled my requests adequately"],
+      negative: ["the staff could have been more attentive"]
+    },
+    service: {
+      positive: ["the healthcare service was handled professionally"],
+      neutral: ["the service was satisfactory"],
+      negative: ["the healthcare service could be improved"]
+    },
+    communication: {
+      positive: ["the medical information and next steps were explained clearly"],
+      neutral: ["the main information was explained adequately"],
+      negative: ["I needed clearer explanations about my care"]
+    },
+    booking: {
+      positive: ["booking the appointment was straightforward"],
+      neutral: ["the appointment process was manageable"],
+      negative: ["the appointment process could have been smoother"]
+    },
+    speed: {
+      positive: ["the waiting time was reasonable"],
+      neutral: ["the waiting time was manageable"],
+      negative: ["the waiting time was longer than expected"]
+    },
+    facilities: {
+      positive: ["the hospital facilities were well maintained"],
+      neutral: ["the facilities were adequate"],
+      negative: ["some hospital facilities could be improved"]
+    },
+    value: {
+      positive: ["the charges were reasonable for the services provided"],
+      neutral: ["the charges were acceptable"],
+      negative: ["the charges needed clearer explanation"]
+    },
+    overall: {
+      positive: ["my healthcare experience was positive"],
+      neutral: ["my healthcare experience was satisfactory overall"],
+      negative: ["my healthcare experience did not meet my expectations"]
+    },
+    recommendation: {
+      positive: ["I would recommend this healthcare facility to others"],
+      neutral: ["I would consider recommending this facility depending on the care needed"],
+      negative: ["I would hesitate to recommend the facility without improvements"]
+    }
+  }
+};
+
+
+const getCandidates = (item) => {
+  const topic = item.topic || "overall";
+  const type = item.type || "neutral";
+
+  const industryPhrase =
+    industryPhrases[industry]?.[topic]?.[type];
+
+  let phrases;
+
+  if (Array.isArray(industryPhrase)) {
+    phrases = industryPhrase;
+  } else if (industryPhrase) {
+    phrases = [industryPhrase];
+  } else if (industry === "legal") {
+    phrases = industryPhrases.legal.overall[type] || [];
+  } else {
+    phrases =
+      topicPhrases[topic]?.[type] ||
+      topicPhrases.overall[type] ||
+      [];
+  }
+
+  const role = roleFromQuestion(item.question);
+
+  return phrases
+    .map((phrase) => {
+      const phraseText =
+        typeof phrase === "string"
+          ? phrase
+          : phrase?.text || phrase?.label || "";
+
+      if (!phraseText) return "";
+
+      return clean(
+        phraseText.replace(/\{role\}/g, role)
+      );
+    })
+    .filter(Boolean);
+};
+   
+const openingPools = {
+  positive: [
+    `My experience with the legal services at ${businessName} was positive.`,
+    `I was pleased with the professional approach at ${businessName}.`,
+    `I had a positive experience discussing my legal matter with ${businessName}.`,
+    `The consultation at ${businessName} was helpful and professional.`,
+    `I appreciated the attention given to my legal concerns at ${businessName}.`,
+    `My interaction with ${businessName} regarding my legal requirements was satisfactory.`
+  ],
+  neutral: [
+    `My experience with the legal services at ${businessName} was satisfactory.`,
+    `I had an average experience with ${businessName}.`,
+    `My consultation at ${businessName} was reasonable overall.`,
+    `I found the legal consultation at ${businessName} satisfactory.`,
+    `My interaction with ${businessName} was acceptable overall.`
+  ],
+  negative: [
+    `My experience with the legal services at ${businessName} did not fully meet my expectations.`,
+    `I was not completely satisfied with my experience at ${businessName}.`,
+    `My consultation at ${businessName} could have been better.`,
+    `I expected a more satisfactory experience when discussing my legal matter with ${businessName}.`,
+    `There were aspects of my experience with ${businessName} that could be improved.`
+  ]
+};
       const tone =
         positive.length >
           negative.length
@@ -2410,59 +2756,39 @@ const Review = () => {
       if (positive.length && negative.length) {
         const balance = positive.length >= negative.length
           ? [
-              "There were a couple of small things that could be better, but overall the positives stood out more",
-              "Although not everything was perfect, I was still happy with most of the experience"
-            ]
+            "There were a couple of small things that could be better, but overall the positives stood out more",
+            "Although not everything was perfect, I was still happy with most of the experience"
+          ]
           : [
-              "There were a few good points, but the areas that need improvement affected my overall impression",
-              "Some parts went well, although the problems were harder to overlook"
-            ];
+            "There were a few good points, but the areas that need improvement affected my overall impression",
+            "Some parts went well, although the problems were harder to overlook"
+          ];
         const balanceSentence = chooseUnused(balance);
         if (balanceSentence) sentences.push(phraseToSentence(balanceSentence));
       }
 
+      
       const closingPools = {
         positive: [
-          "I would happily return",
-          "I would gladly choose this place again",
-          "I would be happy to come back",
-          "I would recommend giving this place a try",
-          "I came away satisfied and would return",
-          "I would keep this place in mind for another visit",
-          "I would be comfortable choosing this place again",
-          "I would be pleased to return in the future",
-          "It was a worthwhile visit and I would come back",
-          "I would happily consider this place again",
-          "I would recommend it to someone looking for this kind of place",
-          "I would gladly return if the opportunity came up",
-          "I would consider coming back",
-          "I would be open to another visit",
-          "I would choose this place again for a similar need",
-          "I left feeling that the visit was worth my time"
+          "I appreciated the clear guidance provided during the consultation.",
+          "I would consider this legal office for similar legal assistance.",
+          "The discussion helped me better understand my legal concerns.",
+          "I appreciated the professional attention given to my matter.",
+          "I would recommend the office to others seeking similar legal assistance.",
+          "The consultation gave me a clearer understanding of the next steps."
         ],
         neutral: [
-          "A few changes could make the next visit better",
-          "There is room for improvement, but the experience was acceptable",
-          "I would consider returning if the weaker areas were addressed",
-          "With a little more attention to detail, this could be a better experience",
-          "The experience was reasonable, though not especially memorable",
-          "Some improvements would make me more confident about returning",
-          "I hope the areas that need work receive more attention",
-          "I would keep this place in mind, with a few reservations",
-          "The overall experience was fair, but it could be smoother",
-          "I might return after seeing some improvements"
+          "The consultation covered the main points of my legal matter.",
+          "I would consider approaching the office again depending on my requirements.",
+          "The experience was reasonable, although some aspects could be improved.",
+          "I received information relevant to the concerns I discussed."
         ],
         negative: [
-          "I hope these concerns are taken seriously",
-          "I would need to see improvements before considering another visit",
-          "The experience left me hesitant to return",
-          "I hope future visitors have a smoother experience",
-          "I would reconsider visiting once these issues are addressed",
-          "There is clear room to improve the overall experience",
-          "I cannot say I would return based on this visit",
-          "I hope the service becomes more consistent",
-          "The experience did not give me much reason to come back",
-          "I would be more willing to return after meaningful improvements"
+          "I expected a more detailed explanation of my legal concerns.",
+          "I hope the office improves its communication and consultation process.",
+          "Some of my questions could have been addressed more clearly.",
+          "I would like to see better attention given to clients' legal concerns.",
+          "I was expecting clearer guidance about the available legal options."
         ]
       };
 
@@ -2886,9 +3212,9 @@ const Review = () => {
                     <span
                       key={star}
                       className={`review-rating-star ${star <=
-                          filledRatingStars
-                          ? "filled"
-                          : ""
+                        filledRatingStars
+                        ? "filled"
+                        : ""
                         }`}
                       aria-hidden="true"
                     >
@@ -3246,8 +3572,8 @@ const Review = () => {
                       `${question.id}-${optionIndex}`
                     }
                     className={`review-option ${selected
-                        ? "selected"
-                        : ""
+                      ? "selected"
+                      : ""
                       }`}
                     onClick={() =>
                       handleAnswer(

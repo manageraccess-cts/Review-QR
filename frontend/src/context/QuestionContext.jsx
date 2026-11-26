@@ -444,7 +444,7 @@ export const QuestionProvider = ({
       categoryQuestions.length +
       1;
 
-    const newQuestion =
+      const newQuestion =
       normalizeQuestion({
         ...questionData,
 

@@ -1668,8 +1668,6 @@ const Businesses = ({ onNavigate }) => {
                         </button>
 
                       </div>
-
-
                       <p>
                         Scan this QR code or open
                         the URL to access the
@@ -1677,8 +1675,6 @@ const Businesses = ({ onNavigate }) => {
                       </p>
 
                     </div>
-
-
                     <div className="business-detail-qr-actions">
 
                       <button
@@ -1689,7 +1685,6 @@ const Businesses = ({ onNavigate }) => {
                           )
                         }
                       >
-
                         <Icon
                           name="download"
                           size={15}
@@ -1698,8 +1693,6 @@ const Businesses = ({ onNavigate }) => {
                         Download QR
 
                       </button>
-
-
                       <button
                         type="button"
                         onClick={() =>
@@ -1717,9 +1710,7 @@ const Businesses = ({ onNavigate }) => {
                         Print QR
 
                       </button>
-
                     </div>
-
                   </>
 
                 ) : (
@@ -1731,7 +1722,6 @@ const Businesses = ({ onNavigate }) => {
 
                 )}
 
-
                 <div className="business-modal-footer">
 
                   <button
@@ -1741,7 +1731,6 @@ const Businesses = ({ onNavigate }) => {
                   >
                     Close
                   </button>
-
 
                   <button
                     type="button"

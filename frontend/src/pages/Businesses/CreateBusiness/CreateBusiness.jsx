@@ -5,15 +5,27 @@ import { useBusiness } from "../../../context/BusinessContext";
 import { useQuestion } from "../../../context/QuestionContext";
 import { generateQuestions } from "../../../services/api";
 import "./CreateBusiness.css";
+
+
 const CATEGORY_CONFIG = {
   "Restaurants & Food": {
     types: [
       "Restaurant",
       "Cafe",
       "Bakery",
-      "Fast Food",
+      "Fast Food Restaurant",
       "Cloud Kitchen",
       "Food Truck",
+      "Catering Service",
+      "Sweet Shop",
+      "Juice Shop",
+      "Ice Cream Shop",
+      "Pizzeria",
+      "Food Manufacturer",
+      "Tiffin Service",
+      "Canteen",
+      "Tea Shop",
+      "Dessert Shop",
     ],
     specializations: [
       "Vegetarian",
@@ -21,17 +33,32 @@ const CATEGORY_CONFIG = {
       "Vegetarian & Non-Vegetarian",
       "Fine Dining",
       "Casual Dining",
+      "South Indian",
+      "North Indian",
+      "Chinese",
+      "Continental",
+      "Bakery & Cakes",
       "General",
     ],
   },
+
   Healthcare: {
     types: [
       "Doctor",
       "Clinic",
+      "Multi-Speciality Clinic",
       "Hospital",
       "Dental Clinic",
       "Diagnostic Center",
+      "Pathology Lab",
       "Pharmacy",
+      "Physiotherapy Center",
+      "Eye Clinic",
+      "Skin Clinic",
+      "Maternity Clinic",
+      "Veterinary Clinic",
+      "Nursing Home",
+      "Medical Center",
     ],
     specializations: [
       "General Physician",
@@ -43,17 +70,29 @@ const CATEGORY_CONFIG = {
       "Gynecologist",
       "ENT",
       "Ophthalmologist",
+      "Physiotherapy",
+      "Veterinary",
       "Other",
     ],
   },
+
   "PGs & Stays": {
     types: [
       "Hotel",
       "Resort",
-      "Gents PG",
-      "Hostel",
-      "Ladies PG",
       "Homestay",
+      "Guest House",
+      "Service Apartment",
+      "Gents PG",
+      "Ladies PG",
+      "Boys PG",
+      "Girls PG",
+      "Co-Living",
+      "Student PG",
+      "Hostel",
+      "Working Professionals PG",
+      "Luxury Accommodation",
+      "Budget Accommodation",
     ],
     specializations: [
       "Budget",
@@ -61,16 +100,30 @@ const CATEGORY_CONFIG = {
       "Luxury",
       "Family",
       "Student",
+      "Working Professionals",
+      "Men",
+      "Women",
+      "Short Stay",
+      "Long Stay",
       "General",
     ],
   },
+
   "Beauty & Wellness": {
     types: [
       "Salon",
       "Beauty Parlour",
+      "Unisex Salon",
+      "Men's Salon",
+      "Women's Salon",
       "Spa",
       "Skin Clinic",
       "Wellness Center",
+      "Nail Studio",
+      "Hair Studio",
+      "Bridal Makeup Studio",
+      "Tattoo Studio",
+      "Makeup Artist",
     ],
     specializations: [
       "Hair",
@@ -78,16 +131,27 @@ const CATEGORY_CONFIG = {
       "Nails",
       "Massage",
       "Bridal",
+      "Makeup",
+      "Hair Styling",
+      "Facial",
       "General",
     ],
   },
+
   "Travel & Tourism": {
     types: [
       "Travel Agency",
       "Tour Operator",
       "Taxi Service",
       "Car Rental",
+      "Bike Rental",
       "Tour Guide",
+      "Travel Consultant",
+      "Holiday Planner",
+      "Bus Rental",
+      "Airport Transfer Service",
+      "Adventure Tour Operator",
+      "Cruise Booking Agency",
     ],
     specializations: [
       "Domestic Travel",
@@ -96,35 +160,94 @@ const CATEGORY_CONFIG = {
       "Pilgrimage",
       "Family Tours",
       "Corporate Travel",
+      "Honeymoon Packages",
+      "Group Tours",
       "General",
     ],
   },
+
   "Home & Furniture": {
     types: [
       "Furniture Store",
+      "Furniture Manufacturer",
       "Interior Designer",
-      "Glass Store",
-      "Home Decor",
+      "Interior Design Studio",
+      "Home Decor Store",
+      "Home Furnishing Store",
+      "Mattress Store",
+      "Modular Kitchen Store",
+      "Wardrobe Manufacturer",
+      "Sofa Manufacturer",
+      "Curtain Store",
+      "Wallpaper Store",
+      "Flooring Store",
+      "Lighting Store",
       "Hardware Store",
+      "Kitchen & Bath Store",
     ],
     specializations: [
       "Sofa",
       "Beds",
       "Dining",
+      "Wardrobes",
       "Curtains",
-      "Glass",
+      "Wallpaper",
+      "Flooring",
+      "Modular Kitchen",
+      "Home Decor",
       "Interior Design",
+      "Mattresses",
       "General",
     ],
   },
+
+  "Glass & Aluminium": {
+    types: [
+      "Glass Store",
+      "Glass Manufacturer",
+      "Glass Installer",
+      "Glass Fabricator",
+      "Aluminium & Glass",
+      "Aluminium Fabricator",
+      "UPVC Windows & Doors",
+      "Shower Glass Installer",
+      "Toughened Glass Supplier",
+      "Mirror Shop",
+      "Glass & Aluminium Contractor",
+    ],
+    specializations: [
+      "Residential Glass",
+      "Commercial Glass",
+      "Shower Glass",
+      "Office Glass",
+      "Toughened Glass",
+      "Decorative Glass",
+      "Mirrors",
+      "Aluminium Windows",
+      "Glass Partitions",
+      "General",
+    ],
+  },
+
   Automotive: {
     types: [
-      "Car Service",
-      "Bike Service",
+      "Car Service Center",
+      "Bike Service Center",
+      "Car Repair Shop",
+      "Bike Repair Shop",
       "Car Dealer",
       "Bike Dealer",
+      "Used Car Dealer",
+      "Used Bike Dealer",
       "Car Wash",
-      "Detailing Center",
+      "Bike Wash",
+      "Car Detailing Center",
+      "Tyre Shop",
+      "Battery Shop",
+      "Automobile Spare Parts Store",
+      "Car Accessories Store",
+      "Driving School",
+      "EV Service Center",
     ],
     specializations: [
       "General Service",
@@ -132,17 +255,31 @@ const CATEGORY_CONFIG = {
       "Body Work",
       "Accessories",
       "Electric Vehicles",
+      "Tyres",
+      "Battery",
+      "Washing & Detailing",
       "General",
     ],
   },
+
   Education: {
     types: [
       "School",
       "College",
+      "University",
       "Coaching Center",
       "Tuition Center",
       "Training Institute",
-      "Online Course",
+      "Computer Training Institute",
+      "Language Institute",
+      "Online Course Provider",
+      "Preschool",
+      "Daycare Center",
+      "Music Academy",
+      "Dance Academy",
+      "Art School",
+      "Competitive Exam Institute",
+      "Vocational Training Center",
     ],
     specializations: [
       "Computer Science",
@@ -151,9 +288,13 @@ const CATEGORY_CONFIG = {
       "Competitive Exams",
       "School Education",
       "Professional Training",
+      "Programming",
+      "Languages",
+      "Arts",
       "General",
     ],
   },
+
   Fitness: {
     types: [
       "Gym",
@@ -161,6 +302,13 @@ const CATEGORY_CONFIG = {
       "Fitness Studio",
       "Zumba Center",
       "Sports Academy",
+      "Personal Training Studio",
+      "CrossFit Center",
+      "Pilates Studio",
+      "Martial Arts Academy",
+      "Dance Fitness Studio",
+      "Swimming Academy",
+      "Fitness & Nutrition Center",
     ],
     specializations: [
       "Strength Training",
@@ -169,16 +317,31 @@ const CATEGORY_CONFIG = {
       "CrossFit",
       "Dance Fitness",
       "Sports Training",
+      "Personal Training",
+      "Pilates",
       "General",
     ],
   },
+
   Shopping: {
     types: [
       "Clothing Store",
+      "Fashion Boutique",
       "Electronics Store",
+      "Mobile Store",
+      "Computer Store",
       "Grocery Store",
-      "Jewellery Store",
       "Supermarket",
+      "Jewellery Store",
+      "Footwear Store",
+      "Watch Store",
+      "Cosmetics Store",
+      "Gift Shop",
+      "Toy Store",
+      "Book Store",
+      "Stationery Store",
+      "Optical Store",
+      "Furniture Retail Store",
       "General Store",
     ],
     specializations: [
@@ -186,37 +349,78 @@ const CATEGORY_CONFIG = {
       "Women",
       "Kids",
       "Electronics",
+      "Mobiles",
       "Grocery",
       "Jewellery",
+      "Footwear",
+      "Fashion",
+      "Cosmetics",
       "General",
     ],
   },
+
   "Professional Services": {
     types: [
+      "Chartered Accountant",
       "CA",
       "Lawyer",
+      "Advocate",
+      "Law Firm",
+      "Legal Consultant",
       "Consultant",
+      "Business Consultant",
       "IT Services",
+      "Software Development Company",
       "Digital Marketing Agency",
+      "SEO Agency",
+      "Web Development Agency",
       "Financial Advisor",
+      "Tax Consultant",
+      "Company Secretary",
+      "Auditor",
+      "Architect",
+      "HR Consultant",
+      "Recruitment Agency",
+      "Graphic Design Agency",
+      "Management Consultant",
     ],
     specializations: [
       "Tax",
       "Legal",
+      "Civil Law",
+      "Criminal Law",
+      "Corporate Law",
+      "Family Law",
+      "Property Law",
       "Technology",
+      "Software Development",
+      "Web Development",
       "Marketing",
+      "SEO",
       "Finance",
       "Business Consulting",
+      "Accounting",
       "General",
     ],
   },
+
   "Events & Photography": {
     types: [
       "Photographer",
+      "Photography Studio",
       "Videographer",
+      "Video Production Company",
       "Event Planner",
       "Wedding Planner",
+      "Event Management Company",
       "Event Venue",
+      "Wedding Photographer",
+      "Candid Photographer",
+      "Photo Studio",
+      "Catering for Events",
+      "Decoration Service",
+      "DJ Service",
+      "Sound & Lighting Service",
     ],
     specializations: [
       "Wedding",
@@ -224,82 +428,102 @@ const CATEGORY_CONFIG = {
       "Corporate",
       "Pre-Wedding",
       "Product Photography",
+      "Maternity Photography",
+      "Newborn Photography",
+      "Event Photography",
+      "Videography",
       "General",
     ],
   },
+
   "Packers & Movers": {
     types: [
       "Packers & Movers",
       "Local Movers",
+      "Domestic Movers",
+      "International Movers",
       "Relocation Service",
+      "Office Relocation Service",
+      "Household Shifting Service",
+      "Commercial Shifting Service",
+      "Vehicle Transport Service",
+      "Storage & Warehousing",
+      "Logistics Service",
     ],
     specializations: [
       "Local",
       "Domestic",
+      "International",
       "Office Relocation",
+      "House Shifting",
       "Vehicle Transport",
+      "Storage",
+      "Commercial Relocation",
       "General",
     ],
   },
+
   "Real Estate": {
     types: [
       "Real Estate Agent",
+      "Real Estate Broker",
       "Builder",
+      "Construction Company",
       "Property Management",
       "Real Estate Developer",
+      "Property Consultant",
+      "Rental Agency",
+      "Commercial Property Dealer",
+      "Residential Property Dealer",
+      "Land Developer",
+      "Property Investment Consultant",
     ],
     specializations: [
       "Residential",
       "Commercial",
       "Luxury",
       "Rental",
+      "Buying",
+      "Selling",
+      "Property Management",
+      "Land",
       "General",
     ],
   },
+
   "Repair & Maintenance": {
     types: [
       "Electrician",
       "Plumber",
       "AC Repair",
+      "AC Installation Service",
       "Appliance Repair",
+      "Refrigerator Repair",
+      "Washing Machine Repair",
+      "TV Repair",
       "Computer Repair",
+      "Laptop Repair",
       "Mobile Repair",
+      "RO Water Purifier Service",
+      "Carpenter",
+      "Painter",
+      "Pest Control Service",
+      "Cleaning Service",
+      "Home Maintenance Service",
+      "CCTV Installation Service",
+      "Inverter Repair",
     ],
     specializations: [
       "Home",
       "Office",
       "Electronics",
       "Appliances",
-      "General",
-    ],
-  },
-  PG: {
-    types: [
-      "Boys PG",
-      "Girls PG",
-      "Co-Living",
-      "Student PG",
-    ],
-    specializations: [
-      "Students",
-      "Working Professionals",
-      "Women",
-      "Men",
-      "General",
-    ],
-  },
-  Glass: {
-    types: [
-      "Glass Store",
-      "Glass Manufacturer",
-      "Glass Installer",
-      "Aluminium & Glass",
-    ],
-    specializations: [
-      "Residential Glass",
-      "Commercial Glass",
-      "Shower Glass",
-      "Office Glass",
+      "Electrical",
+      "Plumbing",
+      "AC",
+      "Computer & Laptop",
+      "Mobile",
+      "Cleaning",
       "General",
     ],
   },
@@ -421,45 +645,77 @@ const mergeCategoryConfig = (
   customConfig
 ) => {
   const merged = {};
+
   Object.entries(baseConfig || {}).forEach(
     ([category, config]) => {
       merged[category] = {
-        types: [
-          ...(config?.types || []),
-        ],
+        types: [...(config?.types || [])],
         specializations: [
           ...(config?.specializations || []),
         ],
       };
     }
   );
+
+  const categoryAliases = {
+    PG: "PGs & Stays",
+    Glass: "Glass & Aluminium",
+  };
+
   Object.entries(customConfig || {}).forEach(
-    ([category, config]) => {
-      const existing =
-        merged[category] || {
-          types: [],
-          specializations: [],
-        };
+    ([originalCategory, config]) => {
+      const category =
+        categoryAliases[originalCategory] ||
+        originalCategory;
+
+      const existing = merged[category] || {
+        types: [],
+        specializations: [],
+      };
+
+      const uniqueValues = (values) => {
+        const seen = new Set();
+
+        return values.filter((value) => {
+          const normalized = String(value)
+            .trim()
+            .toLowerCase();
+
+          if (!normalized || seen.has(normalized)) {
+            return false;
+          }
+
+          seen.add(normalized);
+          return true;
+        });
+      };
+
       merged[category] = {
-        types: [
-          ...new Set([
-            ...(existing.types || []),
-            ...(config?.types || []),
-          ]),
-        ],
-        specializations: [
-          ...new Set([
-            ...(existing.specializations || []),
-            ...(config?.specializations || []),
-          ]),
-        ],
+        types: uniqueValues([
+          ...(existing.types || []),
+          ...(config?.types || []),
+        ]),
+        specializations: uniqueValues([
+          ...(existing.specializations || []),
+          ...(config?.specializations || []),
+        ]),
       };
     }
   );
+
+  // Remove duplicate business types across categories
+  // only for the known duplicate legacy entries.
+  merged["Home & Furniture"].types =
+    (merged["Home & Furniture"]?.types || []).filter(
+      (type) =>
+        String(type).trim().toLowerCase() !==
+        "glass store"
+    );
+
   return merged;
 };
 const AI_QUESTION_CACHE_PREFIX =
-  "reviewqr_ai_questions_v3";
+  "reviewqr_ai_questions_v4";
 const getAIQuestionCacheKey = (
   category,
   businessType,
@@ -644,10 +900,7 @@ const CreateBusiness = ({
       questions,
       formData.category,
     ]);
-  const displayedQuestions =
-    aiQuestions.length
-      ? aiQuestions
-      : existingCategoryQuestions;
+    const displayedQuestions = aiQuestions;
   const selectedQuestionObjects =
     useMemo(() => {
       return formData.selectedQuestions

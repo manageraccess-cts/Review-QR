@@ -4,7 +4,6 @@ const dotenv = require("dotenv");
 const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 const bcrypt = require("bcryptjs");
-const OpenAI = require("openai");
 const crypto = require("crypto");
 const nodemailer = require("nodemailer");
 
@@ -38,16 +37,6 @@ const emailTransporter =
         },
       })
     : null;
-
-const OPENAI_API_KEY = process.env.OPENAI_API_KEY;
-const OPENAI_MODEL =
-  process.env.OPENAI_MODEL || "gpt-6-luna";
-
-const openai = OPENAI_API_KEY
-  ? new OpenAI({
-      apiKey: OPENAI_API_KEY,
-    })
-  : null;
 
 // --------------------------------------------------
 // ENVIRONMENT VALIDATION
@@ -336,7 +325,723 @@ const requireAuth = (
 };
 
 // --------------------------------------------------
-// AI QUESTION GENERATOR
+// FREE LOCAL QUESTION GENERATOR
+// No OpenAI API or paid service required
+// --------------------------------------------------
+
+
+const LOCAL_QUESTION_TEMPLATES = {
+  food: [
+    "Which dishes did you try, and did their taste meet your expectations?",
+    "Were the ingredients and food items fresh when served?",
+    "Did the menu offer enough options to suit your preferences?",
+    "Were the portion sizes sufficient for the price?",
+    "Was your food served at the right temperature?",
+    "Did the presentation of the dishes make them appealing?",
+    "Were your customizations or special food requests followed?",
+    "Did your order arrive with all the items you requested?",
+    "Was your order prepared within the expected time?",
+    "Did the staff help you choose dishes or explain the menu?",
+    "Were the prices reasonable for the food and portions served?",
+    "Was the dining area clean and properly maintained?",
+    "Did the packaging keep your takeaway food fresh and secure?",
+    "Which part of the food experience stood out most to you?",
+    "Would you visit this restaurant again for its food?"
+  ],
+
+  healthcare: [
+    "Did the doctor take enough time to understand your symptoms?",
+    "Were your diagnosis and treatment options explained in simple terms?",
+    "Did you receive clear answers to your medical questions?",
+    "Was the consultation handled with care and professionalism?",
+    "Were you given clear instructions about medicines or treatment?",
+    "Did the medical staff respond promptly when you needed assistance?",
+    "Was your medical history considered during the consultation?",
+    "Were the registration and appointment arrangements organized?",
+    "Was the waiting time reasonable for your appointment?",
+    "Did the staff handle your personal and medical information respectfully?",
+    "Were the consultation and treatment charges explained clearly?",
+    "Were the clinic or hospital premises clean and hygienic?",
+    "Did you receive the guidance you needed about your next steps?",
+    "What stood out most about the medical care you received?",
+    "Would you choose this healthcare facility again for medical care?"
+  ],
+
+  dental: [
+    "Did the dentist explain the dental problem and available treatment options?",
+    "Were the steps of your dental procedure explained before treatment?",
+    "Did the dentist address your concerns about pain or discomfort?",
+    "Was the dental examination thorough?",
+    "Were you given clear instructions for aftercare?",
+    "Did the dentist explain the expected treatment duration?",
+    "Were the dental instruments and treatment area properly sterilized?",
+    "Did the dental team handle your treatment with care?",
+    "Was your appointment managed without unnecessary delays?",
+    "Were the treatment costs explained before the procedure?",
+    "Did the dentist answer your questions about oral health?",
+    "Were follow-up appointments or additional treatments explained clearly?",
+    "Did the treatment address the dental concern you came in for?",
+    "What did you appreciate most about the dental care?",
+    "Would you return to this clinic for your future dental needs?"
+  ],
+
+  hospitality: [
+    "Was your room ready and properly prepared when you arrived?",
+    "Were the bedsheets, bathroom and room facilities clean?",
+    "Did the room match the description and photographs provided?",
+    "Were the amenities promised during booking available?",
+    "Was the check-in process handled without unnecessary delays?",
+    "Did the staff respond promptly to requests during your stay?",
+    "Were any maintenance issues resolved quickly?",
+    "Was the food served at the property satisfactory, if you used it?",
+    "Were the noise levels suitable for a comfortable stay?",
+    "Was the location convenient for the purpose of your visit?",
+    "Were the booking details and additional charges communicated clearly?",
+    "Was the checkout process straightforward?",
+    "Did the property provide the facilities you expected for the price?",
+    "What made the stay memorable, or what could have been better?",
+    "Would you book a stay at this property again?"
+  ],
+
+  pg: [
+    "Was your room clean and ready when you moved in?",
+    "Are the bed, cupboard and other room facilities in usable condition?",
+    "Are the washrooms cleaned and maintained regularly?",
+    "Are the drinking water and electricity facilities reliable?",
+    "Does the Wi-Fi connection support your everyday needs?",
+    "Is the food served at the PG suitable in quality and quantity?",
+    "Are the common areas and kitchen kept clean?",
+    "Are entry restrictions and security arrangements properly managed?",
+    "Does the management respond when residents report problems?",
+    "Are repairs and maintenance requests handled on time?",
+    "Are the rent, deposit and additional charges communicated clearly?",
+    "Are the house rules and facilities explained before moving in?",
+    "Is the PG conveniently located for your college or workplace?",
+    "Which facility or aspect of living here do you appreciate most?",
+    "Would you recommend this PG to someone looking for accommodation?"
+  ],
+
+  beauty: [
+    "Did the stylist or beautician understand the look or treatment you wanted?",
+    "Did the final hairstyle or beauty treatment match your request?",
+    "Were the products used suitable for your hair or skin requirements?",
+    "Did the staff explain the treatment process before starting?",
+    "Were your preferences followed throughout the service?",
+    "Was the staff careful while performing the treatment?",
+    "Were the tools, towels and service areas clean?",
+    "Did the appointment start close to the scheduled time?",
+    "Were the available treatments and their prices explained clearly?",
+    "Did the staff suggest options that suited your requirements?",
+    "Was the service completed within the expected time?",
+    "Were you given useful aftercare instructions?",
+    "Did the final result match what was discussed before the service?",
+    "Which part of the salon experience did you appreciate most?",
+    "Would you book another appointment at this salon?"
+  ],
+
+  travel: [
+    "Did the travel plan match the destinations and activities you requested?",
+    "Were the itinerary and travel schedule shared clearly before the trip?",
+    "Were the hotel and transport arrangements as promised?",
+    "Did the team help you choose options within your travel budget?",
+    "Were booking confirmations and tickets provided on time?",
+    "Did the trip follow the agreed schedule?",
+    "Were pickup and drop-off arrangements handled as planned?",
+    "Did the team communicate changes or delays promptly?",
+    "Were your questions answered before and during the trip?",
+    "Were the accommodation details and inclusions explained accurately?",
+    "Did the package cover the services mentioned at the time of booking?",
+    "Were additional costs or exclusions communicated in advance?",
+    "Was assistance available when you needed help during the trip?",
+    "Which part of the travel arrangements did you find most useful?",
+    "Would you book another trip through this travel agency?"
+  ],
+
+  furniture: [
+    "Did the furniture designs available match the style you were looking for?",
+    "Were the material, fabric and finish options explained clearly?",
+    "Did the displayed furniture match the product details provided?",
+    "Were the measurements suitable for the space you had in mind?",
+    "Were you given useful options for customization?",
+    "Did the staff help you compare different materials or designs?",
+    "Was the quality of the furniture construction satisfactory?",
+    "Were the finishing, joints and fittings properly done?",
+    "Were the product prices and customization charges explained clearly?",
+    "Was the order confirmation and payment process straightforward?",
+    "Did the furniture arrive on the promised delivery date?",
+    "Was the packaging sufficient to prevent damage during delivery?",
+    "Was the installation or assembly completed properly, if included?",
+    "Which product or design caught your attention most?",
+    "Would you purchase furniture from this store again?"
+  ],
+
+  automotive: [
+    "Was the vehicle problem diagnosed correctly?",
+    "Did the service advisor explain the repairs your vehicle needed?",
+    "Were the estimated repair costs shared before work began?",
+    "Were genuine or suitable replacement parts used?",
+    "Was the repair completed within the promised time?",
+    "Did the vehicle perform properly after the service?",
+    "Were the additional repairs discussed with you before being carried out?",
+    "Was your vehicle handled carefully during the service?",
+    "Did the technician explain the work completed on your vehicle?",
+    "Were the service charges and parts costs itemized clearly?",
+    "Was the service area organized and properly maintained?",
+    "Did the staff answer your questions about vehicle maintenance?",
+    "Was the vehicle returned in a clean and satisfactory condition?",
+    "Which part of the vehicle service did you appreciate most?",
+    "Would you bring your vehicle here for its next service?"
+  ],
+
+  carShowroom: [
+    "Did the showroom have the car models you were interested in?",
+    "Were you able to compare different variants and their features?",
+    "Did the sales executive understand your budget and vehicle requirements?",
+    "Were the engine, mileage and safety features explained clearly?",
+    "Did you receive accurate information about the car's specifications?",
+    "Was a test drive arranged when you requested one?",
+    "Did the test drive give you a clear idea of the car's performance?",
+    "Were the ex-showroom and on-road prices explained separately?",
+    "Were discounts, exchange benefits and current offers communicated clearly?",
+    "Did the team explain the available loan and EMI options?",
+    "Were insurance, registration and other additional charges disclosed?",
+    "Did the showroom provide a clear booking and payment process?",
+    "Were the expected vehicle delivery date and documentation explained?",
+    "Was the sales team helpful without pressuring you into a purchase?",
+    "Would you consider purchasing a car from this showroom?"
+  ],
+
+  education: [
+    "Did the instructor explain difficult topics with clear examples?",
+    "Were the lessons aligned with the course syllabus?",
+    "Did the classes include practical exercises or hands-on activities?",
+    "Were your doubts addressed during or after the sessions?",
+    "Did the teaching pace allow you to understand each topic?",
+    "Were assignments and assessments relevant to what was taught?",
+    "Were study materials and learning resources useful?",
+    "Did you receive feedback that helped you improve?",
+    "Were class schedules and cancellations communicated in advance?",
+    "Did the institute provide the promised lab or classroom facilities?",
+    "Were course duration, syllabus and fees explained before enrollment?",
+    "Did the training help you develop the skills you enrolled to learn?",
+    "Was support available when you needed academic assistance?",
+    "Which subject, session or learning activity did you find most useful?",
+    "Would you recommend this course or institution to other learners?"
+  ],
+
+  fitness: [
+    "Did the trainer understand your fitness goals before planning your workouts?",
+    "Were the exercises demonstrated with proper technique?",
+    "Did the training plan suit your current fitness level?",
+    "Was the trainer available to correct your form during workouts?",
+    "Were workout sessions conducted according to the schedule?",
+    "Was the gym equipment functional and properly maintained?",
+    "Were the workout areas and changing rooms kept clean?",
+    "Did the trainer explain how to use unfamiliar equipment?",
+    "Were different workout options available for your fitness goals?",
+    "Did you receive useful guidance on improving your performance?",
+    "Were membership plans and additional charges explained clearly?",
+    "Was it easy to book or attend your preferred training sessions?",
+    "Have the training sessions helped you work towards your fitness goals?",
+    "Which facility or training support do you find most valuable?",
+    "Would you continue your membership or training here?"
+  ],
+
+  shopping: [
+    "Did the store have the product or brand you were looking for?",
+    "Were there enough sizes, colours or models to choose from?",
+    "Did the displayed products match their descriptions and labels?",
+    "Could you compare different products before making your choice?",
+    "Did the staff help you find the right product when needed?",
+    "Were product prices and discounts displayed clearly?",
+    "Were the product quality and warranty details explained?",
+    "Were you able to find what you needed without difficulty?",
+    "Was the billing process accurate?",
+    "Were payment and return policies explained before purchase?",
+    "Was the store organized so products were easy to locate?",
+    "Were your purchased items packed properly?",
+    "Did the products offer good value for the price paid?",
+    "Which product or part of the shopping experience stood out to you?",
+    "Would you shop at this store again?"
+  ],
+
+  lawyer: [
+    "Did the advocate listen carefully to the details of your legal matter?",
+    "Were your legal rights and available options explained in understandable terms?",
+    "Did the advocate identify the important issues in your case?",
+    "Were the possible legal procedures and next steps discussed clearly?",
+    "Did you receive clear answers to your questions about the case?",
+    "Were the documents required for your matter explained?",
+    "Did the advocate explain the applicable legal fees and other expenses?",
+    "Were the likely timelines and procedural requirements discussed realistically?",
+    "Did the advocate keep you informed about updates or developments?",
+    "Was your personal and case-related information handled confidentially?",
+    "Did the consultation address the specific legal concern you brought forward?",
+    "Were you given clear guidance about the documents or actions needed from your side?",
+    "Did the advocate communicate in a professional and respectful manner?",
+    "Which part of the legal consultation was most helpful to you?",
+    "Would you approach this advocate again for a legal matter?"
+  ],
+
+  ca: [
+    "Did the CA understand your tax, audit or accounting requirements?",
+    "Were the applicable tax rules and filing requirements explained clearly?",
+    "Did you receive a clear list of documents needed for your work?",
+    "Was your tax return or accounting work completed accurately?",
+    "Were filing deadlines and important dates communicated in advance?",
+    "Did the CA explain the calculations and figures in your documents?",
+    "Were your tax-related questions answered with relevant explanations?",
+    "Did the team keep you informed about the status of your work?",
+    "Were GST, income tax or other applicable services explained clearly?",
+    "Were professional fees and statutory charges communicated in advance?",
+    "Was your financial information handled confidentially?",
+    "Did you receive copies or confirmation of completed filings?",
+    "Were errors or additional requirements communicated promptly?",
+    "Which part of the accounting or tax assistance did you find most useful?",
+    "Would you consult this CA firm for your future accounting or tax needs?"
+  ],
+
+  professional: [
+    "Did the consultant understand the specific problem you wanted to solve?",
+    "Was the proposed solution relevant to your business or personal requirements?",
+    "Were the scope of work and expected deliverables explained clearly?",
+    "Did you receive a clear breakdown of the project costs?",
+    "Were the timelines and milestones agreed upon before work began?",
+    "Did the team provide updates as the work progressed?",
+    "Were your questions answered with practical and relevant information?",
+    "Did the completed work match the agreed requirements?",
+    "Were changes or additional requests handled clearly?",
+    "Did the team explain the recommendations and their expected benefits?",
+    "Was the final output delivered in the agreed format?",
+    "Were revisions or follow-up support handled as discussed?",
+    "Did the service provide a useful solution to your original requirement?",
+    "Which part of the professional service was most valuable to you?",
+    "Would you work with this consultant or firm again?"
+  ],
+
+  events: [
+    "Were the event arrangements ready before guests arrived?",
+    "Did the venue setup match the theme or layout you requested?",
+    "Was the event schedule followed as planned?",
+    "Did the coordination team manage the event activities smoothly?",
+    "Were sound, lighting and stage arrangements properly set up?",
+    "Did the team understand and follow your specific event requirements?",
+    "Were guests guided and assisted during the event?",
+    "Were changes or last-minute requests handled effectively?",
+    "Did the decoration and setup match what was agreed?",
+    "Was the food or catering arrangement handled as discussed, if included?",
+    "Were the agreed services delivered within the quoted budget?",
+    "Did the team communicate clearly before and during the event?",
+    "Was the venue cleaned and organized after the event, if included?",
+    "Which part of the event arrangement impressed you most?",
+    "Would you hire this team for another event?"
+  ],
+
+  photography: [
+    "Did the photographer understand the style and shots you requested?",
+    "Were the poses and compositions suited to the occasion?",
+    "Did the photographer guide you during the photo session?",
+    "Was the team prepared with the required cameras and equipment?",
+    "Did the shoot begin and finish at the agreed time?",
+    "Were the lighting and backgrounds suitable for the photographs?",
+    "Did the photographer capture the important moments you requested?",
+    "Were the edited photographs consistent with the style discussed?",
+    "Did the final images meet the quality you expected?",
+    "Were the number of edited photographs and deliverables as agreed?",
+    "Were the photos shared within the promised delivery period?",
+    "Were the package details and additional editing charges explained clearly?",
+    "Did the team handle your photo preferences and revision requests?",
+    "Which photographs or moments did you like the most?",
+    "Would you book this photographer for another occasion?"
+  ],
+
+  movers: [
+    "Did the team arrive at the agreed pickup time?",
+    "Were your belongings packed with suitable protective materials?",
+    "Were fragile items handled and labeled carefully?",
+    "Did the team follow the inventory or item list provided?",
+    "Were the moving charges explained before the move began?",
+    "Was the loading process organized and careful?",
+    "Were your belongings transported in the agreed vehicle?",
+    "Did the team communicate any delays during the move?",
+    "Were your items delivered to the correct destination?",
+    "Were the belongings unloaded and placed as requested?",
+    "Did you receive all the items that were collected?",
+    "Were any damaged or missing items handled appropriately?",
+    "Was the move completed within the estimated time?",
+    "Which part of the moving service made the process easier?",
+    "Would you use this moving company for another relocation?"
+  ],
+
+  realEstate: [
+    "Did the property options match your budget and location preferences?",
+    "Were the property size, layout and specifications explained accurately?",
+    "Did the consultant provide the information you needed before a site visit?",
+    "Was the property visit arranged at a convenient time?",
+    "Did the actual property match the details shared in the listing?",
+    "Were the pricing, booking amount and payment stages explained clearly?",
+    "Were maintenance charges and other additional costs disclosed?",
+    "Did the team explain the ownership and property documentation requirements?",
+    "Were your questions about the property answered honestly?",
+    "Did the consultant communicate updates about availability or negotiations?",
+    "Were the construction status or handover timelines explained, if applicable?",
+    "Did the team assist with the booking or agreement process?",
+    "Were the next steps after your enquiry clearly communicated?",
+    "Which part of the property assistance was most useful to you?",
+    "Would you contact this real estate team for another property requirement?"
+  ],
+
+  repair: [
+    "Did the technician identify the actual cause of the problem?",
+    "Was the issue explained before the repair work started?",
+    "Were the repair options discussed before any parts were replaced?",
+    "Did the technician arrive at the scheduled time?",
+    "Was the repair completed within the estimated time?",
+    "Were the replacement parts suitable for the equipment?",
+    "Were the repair charges and parts costs explained in advance?",
+    "Did the technician test the equipment after completing the repair?",
+    "Was the original problem resolved after the service?",
+    "Were additional issues communicated before extra work was done?",
+    "Did the technician handle your property or equipment carefully?",
+    "Was the work area cleaned after the repair?",
+    "Were warranty or service guarantee details explained, if available?",
+    "Which part of the repair service did you appreciate most?",
+    "Would you contact this service provider for another repair?"
+  ],
+
+  glass: [
+    "Did the showroom have the glass type and design you needed?",
+    "Were the available thickness, finish and colour options explained?",
+    "Were the measurements taken accurately for your requirements?",
+    "Did the glass specifications match what you ordered?",
+    "Were customization options available for your project?",
+    "Was the quoted price explained along with fitting or installation charges?",
+    "Were the edges and finishing completed neatly?",
+    "Was the glass delivered in suitable protective packaging?",
+    "Did the delivery arrive within the agreed timeframe?",
+    "Was the installation carried out carefully, if included?",
+    "Did the installed glass fit the required space correctly?",
+    "Were your questions about maintenance and durability answered?",
+    "Was any breakage or fitting issue handled appropriately?",
+    "Which product or part of the glass service met your expectations?",
+    "Would you purchase glass products or services from this business again?"
+  ]
+};
+
+// --------------------------------------------------
+// NORMALIZE BUSINESS DETAILS
+// --------------------------------------------------
+
+const normalizeLocalText = (value) =>
+  String(value || "")
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+// --------------------------------------------------
+// SELECT THE EXACT BUSINESS-TYPE TEMPLATE
+// --------------------------------------------------
+
+const getLocalQuestionTemplateKey = (
+  category,
+  businessType
+) => {
+  const type = normalizeLocalText(businessType);
+  const cat = normalizeLocalText(category);
+
+  // Specific business types must be checked first.
+// Car showroom
+if (
+  cat === "showroom" &&
+  (
+    type === "car" ||
+    type.includes("car showroom") ||
+    type.includes("automobile showroom")
+  )
+) {
+  return "carShowroom";
+}
+
+
+  if (
+    type.includes("lawyer") ||
+    type.includes("advocate") ||
+    type.includes("legal")
+  ) return "lawyer";
+
+  if (
+    type === "ca" ||
+    type.includes("chartered accountant")
+  ) return "ca";
+
+  if (type.includes("dental")) return "dental";
+
+  if (
+    type.includes("doctor") ||
+    type.includes("clinic") ||
+    type.includes("hospital") ||
+    type.includes("diagnostic") ||
+    type.includes("pharmacy") ||
+    cat === "healthcare"
+  ) return "healthcare";
+
+  if (
+    type.includes("restaurant") ||
+    type.includes("cafe") ||
+    type.includes("bakery") ||
+    type.includes("food truck") ||
+    type.includes("cloud kitchen") ||
+    type.includes("fast food") ||
+    cat === "restaurants food"
+  ) return "food";
+
+  if (
+    type.includes("hotel") ||
+    type.includes("resort") ||
+    type.includes("homestay")
+  ) return "hospitality";
+
+  if (
+    type.includes("pg") ||
+    type.includes("hostel") ||
+    type.includes("co living")
+  ) return "pg";
+
+  if (
+    type.includes("salon") ||
+    type.includes("beauty parlour") ||
+    type.includes("spa") ||
+    type.includes("skin clinic") ||
+    type.includes("wellness")
+  ) return "beauty";
+
+  if (
+    type.includes("travel agency") ||
+    type.includes("tour operator") ||
+    type.includes("taxi") ||
+    type.includes("car rental") ||
+    type.includes("tour guide")
+  ) return "travel";
+
+  if (
+    type.includes("furniture") ||
+    type.includes("interior designer") ||
+    type.includes("home decor") ||
+    type.includes("hardware")
+  ) return "furniture";
+
+  if (
+    type.includes("glass") ||
+    cat === "glass"
+  ) return "glass";
+
+  if (
+    type.includes("car service") ||
+    type.includes("bike service") ||
+    type.includes("car dealer") ||
+    type.includes("bike dealer") ||
+    type.includes("car wash") ||
+    type.includes("detailing")
+  ) return "automotive";
+
+  if (
+    type.includes("school") ||
+    type.includes("college") ||
+    type.includes("coaching") ||
+    type.includes("tuition") ||
+    type.includes("training institute") ||
+    type.includes("online course")
+  ) return "education";
+
+  if (
+    type.includes("gym") ||
+    type.includes("yoga") ||
+    type.includes("fitness") ||
+    type.includes("zumba") ||
+    type.includes("sports academy")
+  ) return "fitness";
+
+  if (
+    type.includes("clothing") ||
+    type.includes("electronics store") ||
+    type.includes("grocery") ||
+    type.includes("jewellery") ||
+    type.includes("supermarket") ||
+    type.includes("general store")
+  ) return "shopping";
+
+  if (
+    type.includes("photographer")
+  ) return "photography";
+
+  if (
+    type.includes("event planner") ||
+    type.includes("wedding planner") ||
+    type.includes("event venue")
+  ) return "events";
+
+  if (
+    type.includes("packers") ||
+    type.includes("mover") ||
+    type.includes("relocation")
+  ) return "movers";
+
+  if (
+    type.includes("real estate") ||
+    type.includes("property management") ||
+    type.includes("builder") ||
+    type.includes("developer")
+  ) return "realEstate";
+
+  if (
+    type.includes("electrician") ||
+    type.includes("plumber") ||
+    type.includes("repair") ||
+    type.includes("ac repair")
+  ) return "repair";
+
+  if (
+    type.includes("consultant") ||
+    type.includes("it services") ||
+    type.includes("digital marketing") ||
+    type.includes("financial advisor")
+  ) return "professional";
+
+  // Category-based fallback is used only if the
+  // business type did not identify a more specific template.
+  if (cat === "professional services") return "professional";
+  if (cat === "packers and movers") return "movers";
+  if (cat === "real estate") return "realEstate";
+  if (cat === "repair and maintenance") return "repair";
+  if (cat === "events and photography") return "events";
+  if (cat === "education") return "education";
+  if (cat === "fitness") return "fitness";
+  if (cat === "shopping") return "shopping";
+  if (cat === "automotive") return "automotive";
+  if (cat === "beauty and wellness") return "beauty";
+  if (cat === "travel and tourism") return "travel";
+  if (cat === "home and furniture") return "furniture";
+  if (cat === "pgs and stays") return "hospitality";
+  if (cat === "pg") return "pg";
+
+  // Do not silently use an unrelated industry template.
+  return null;
+};
+
+// --------------------------------------------------
+// SPECIALIZATION-SPECIFIC QUESTION ADJUSTMENTS
+// --------------------------------------------------
+
+const LOCAL_SPECIALIZATION_QUESTIONS = {
+  legal: [
+    "How clearly were your legal rights and options explained?",
+    "How well did the lawyer understand the details of your matter?",
+    "How professionally was your legal matter handled?"
+  ],
+
+  tax: [
+    "How clearly were your tax requirements explained?",
+    "How accurately was your tax-related work handled?",
+    "How well were the applicable filing deadlines communicated?"
+  ],
+
+  finance: [
+    "How clearly were the financial options explained?",
+    "How well did the advisor understand your financial requirements?",
+    "How transparently were the fees and charges communicated?"
+  ],
+
+  marketing: [
+    "How well did the team understand your marketing goals?",
+    "How clearly was the marketing strategy explained?",
+    "How satisfied were you with the quality of the marketing work?"
+  ],
+
+  technology: [
+    "How well did the team understand your technical requirements?",
+    "How effectively were the technical solutions explained?",
+    "How satisfied were you with the quality of the technical work?"
+  ],
+
+  sofa: [
+    "How satisfied were you with the sofa design options?",
+    "How would you rate the sofa material and upholstery quality?",
+    "How satisfied were you with the sofa finishing?"
+  ],
+
+  beds: [
+    "How satisfied were you with the bed design options?",
+    "How would you rate the bed's material and build quality?",
+    "How satisfied were you with the bed finishing?"
+  ],
+
+  curtains: [
+    "How satisfied were you with the curtain fabric options?",
+    "How would you rate the curtain stitching and finishing?",
+    "How well did the curtains match your requirements?"
+  ],
+
+  jewellery: [
+    "How satisfied were you with the jewellery designs?",
+    "How would you rate the product finishing?",
+    "How clearly were the product materials and details explained?"
+  ],
+
+  hair: [
+    "How satisfied were you with the hair service?",
+    "How well did the stylist understand your preferred hairstyle?",
+    "How satisfied were you with the final hair result?"
+  ],
+
+  skin: [
+    "How clearly was the skin service process explained?",
+    "How professionally was the selected service performed?",
+    "How satisfied were you with the overall service experience?"
+  ]
+};
+
+const getLocalSpecializationQuestions = (specialization) => {
+  const value = normalizeLocalText(specialization);
+
+  if (!value || value === "general" || value === "other") {
+    return [];
+  }
+
+  if (
+    value.includes("legal") ||
+    value.includes("law")
+  ) return LOCAL_SPECIALIZATION_QUESTIONS.legal;
+
+  if (
+    value.includes("tax")
+  ) return LOCAL_SPECIALIZATION_QUESTIONS.tax;
+
+  if (
+    value.includes("finance")
+  ) return LOCAL_SPECIALIZATION_QUESTIONS.finance;
+
+  if (
+    value.includes("marketing")
+  ) return LOCAL_SPECIALIZATION_QUESTIONS.marketing;
+
+  if (
+    value.includes("technology") ||
+    value.includes("computer science")
+  ) return LOCAL_SPECIALIZATION_QUESTIONS.technology;
+
+  if (value.includes("sofa")) return LOCAL_SPECIALIZATION_QUESTIONS.sofa;
+  if (value.includes("bed")) return LOCAL_SPECIALIZATION_QUESTIONS.beds;
+  if (value.includes("curtain")) return LOCAL_SPECIALIZATION_QUESTIONS.curtains;
+  if (value.includes("jewellery")) return LOCAL_SPECIALIZATION_QUESTIONS.jewellery;
+  if (value.includes("hair")) return LOCAL_SPECIALIZATION_QUESTIONS.hair;
+  if (value.includes("skin")) return LOCAL_SPECIALIZATION_QUESTIONS.skin;
+
+  return [];
+};
+
+// --------------------------------------------------
+// GENERATE LOCAL QUESTIONS
 // --------------------------------------------------
 
 app.post(
@@ -347,478 +1052,116 @@ app.post(
       const {
         category,
         businessType,
-        specialization,
+        specialization
       } = req.body || {};
 
-      // --------------------------------------------
-      // VALIDATE CATEGORY
-      // --------------------------------------------
+      const categoryText = String(category || "").trim();
+      const businessTypeText = String(businessType || "").trim();
+      const specializationText = String(specialization || "General").trim();
 
-      if (!category) {
+      if (!categoryText || !businessTypeText) {
         return res.status(400).json({
           success: false,
-          message:
-            "Category is required.",
+          message: "Category and business type are required."
         });
       }
 
-      // --------------------------------------------
-      // CHECK OPENAI CONFIGURATION
-      // --------------------------------------------
-
-      if (
-        !OPENAI_API_KEY ||
-        !openai
-      ) {
-        return res.status(503).json({
-          success: false,
-          message:
-            "AI question generation is not configured. Please add OPENAI_API_KEY to the backend .env file.",
-        });
-      }
-
-      // --------------------------------------------
-      // NORMALIZE INPUT
-      // --------------------------------------------
-
-      const categoryText =
-        String(category).trim();
-
-      const businessTypeText =
-        String(
-          businessType || ""
-        ).trim();
-
-      const specializationText =
-        String(
-          specialization || ""
-        ).trim();
-
-      // --------------------------------------------
-      // BUILD BUSINESS DESCRIPTION
-      // --------------------------------------------
-
-      const businessDescription = [
+      const templateKey = getLocalQuestionTemplateKey(
         categoryText,
-        businessTypeText,
-        specializationText,
-      ]
-        .filter(Boolean)
-        .join(" → ");
-
-      console.log(
-        "Generating AI questions for:",
-        businessDescription
+        businessTypeText
       );
 
-      // --------------------------------------------
-      // OPENAI REQUEST
-      // --------------------------------------------
-
-      const response =
-        await openai.responses.create(
-          {
-            model:
-              OPENAI_MODEL,
-
-            input: [
-              {
-                role: "system",
-
-                content: [
-                  {
-                    type: "input_text",
-
-                    text: `You are the question designer for ReviewQR, a customer feedback and Google review QR platform.
-
-Generate exactly 15 useful, natural customer-feedback questions for the selected business type.
-
-Business type:
-${businessDescription}
-
-Rules:
-
-1. Questions must be specific to the business type, not generic whenever a more relevant question is possible.
-
-2. Cover different aspects of the customer experience such as service quality, staff, product/treatment, cleanliness, communication, value, convenience, and overall experience when relevant.
-
-3. Do not ask two questions that are essentially the same.
-
-4. Keep every question short and easy for a customer to understand on a mobile screen.
-
-5. Do not ask for personal, medical, financial, or other sensitive information.
-
-6. Do not ask open-ended questions. Every question must be answerable by the supplied options.
-
-7. Each question must have exactly 4 answer options.
-
-8. The four options should be natural for that particular question and should progress from negative to positive.
-
-9. Use scores exactly as follows:
-- least positive answer = 1
-- second answer = 2
-- third answer = 4
-- most positive answer = 5
-
-10. Do not use a score of 3.
-
-11. Do not put question marks at the end of the question text.
-
-12. Do not include numbering in the question text.
-
-13. Do not include emojis in the question text or answer text.
-
-14. Every question must be different.
-
-15. Every answer option should be meaningful for the specific question.
-
-16. The answer options should not simply be "Excellent, Good, Average, Poor" for every question. Adapt them naturally to the question.
-
-17. Return exactly 15 questions.
-
-18. Return nothing outside the requested JSON structure.`,
-                  },
-                ],
-              },
-
-              {
-                role: "user",
-
-                content: [
-                  {
-                    type: "input_text",
-
-                    text: `Create the 15 ReviewQR questions for:
-
-Category:
-${categoryText}
-
-Business Type:
-${businessTypeText || "Not specified"}
-
-Specialization:
-${specializationText || "Not specified"}`,
-                  },
-                ],
-              },
-            ],
-
-            text: {
-              format: {
-                type: "json_schema",
-
-                name:
-                  "reviewqr_question_set",
-
-                description:
-                  "Exactly 15 customer feedback questions with four scored answer options each.",
-
-                strict: true,
-
-                schema: {
-                  type: "object",
-
-                  additionalProperties:
-                    false,
-
-                  properties: {
-                    questions: {
-                      type: "array",
-
-                      minItems: 15,
-
-                      maxItems: 15,
-
-                      items: {
-                        type: "object",
-
-                        additionalProperties:
-                          false,
-
-                        properties: {
-                          question: {
-                            type: "string",
-                          },
-
-                          options: {
-                            type: "array",
-
-                            minItems: 4,
-
-                            maxItems: 4,
-
-                            items: {
-                              type: "object",
-
-                              additionalProperties:
-                                false,
-
-                              properties: {
-                                text: {
-                                  type: "string",
-                                },
-
-                                score: {
-                                  type: "number",
-
-                                  enum: [
-                                    1,
-                                    2,
-                                    4,
-                                    5,
-                                  ],
-                                },
-                              },
-
-                              required: [
-                                "text",
-                                "score",
-                              ],
-                            },
-                          },
-                        },
-
-                        required: [
-                          "question",
-                          "options",
-                        ],
-                      },
-                    },
-                  },
-
-                  required: [
-                    "questions",
-                  ],
-                },
-              },
-            },
-
-            max_output_tokens:
-              5000,
+      if (!templateKey || !LOCAL_QUESTION_TEMPLATES[templateKey]) {
+        return res.status(422).json({
+          success: false,
+          message:
+            `No suitable local question template is configured for "${categoryText} → ${businessTypeText}". Please add a matching template instead of using unrelated questions.`,
+          data: {
+            category: categoryText,
+            businessType: businessTypeText,
+            specialization: specializationText
           }
-        );
-
-      // --------------------------------------------
-      // CHECK AI RESPONSE
-      // --------------------------------------------
-
-      if (
-        !response.output_text
-      ) {
-        return res.status(502).json({
-          success: false,
-          message:
-            "AI did not return any questions. Please try again.",
         });
       }
 
-      // --------------------------------------------
-      // PARSE JSON
-      // --------------------------------------------
+      const baseQuestions = [
+        ...LOCAL_QUESTION_TEMPLATES[templateKey]
+      ];
 
-      let parsed;
+      const specializationQuestions =
+        getLocalSpecializationQuestions(specializationText);
 
-      try {
-        parsed = JSON.parse(
-          response.output_text
-        );
-      } catch (
-        parseError
-      ) {
-        console.error(
-          "AI question JSON parse error:",
-          parseError
-        );
+      // Replace selected general questions with specialization-specific
+      // questions while keeping exactly 15 unique questions.
+      specializationQuestions.forEach((specialQuestion, index) => {
+        const replaceIndex = 2 + index;
 
-        console.error(
-          "AI raw output:",
-          response.output_text
-        );
+        if (
+          replaceIndex < baseQuestions.length &&
+          !baseQuestions.includes(specialQuestion)
+        ) {
+          baseQuestions[replaceIndex] = specialQuestion;
+        }
+      });
 
-        return res.status(502).json({
-          success: false,
-          message:
-            "AI returned an invalid question format. Please try again.",
-        });
-      }
+      const optionSets = [
+        ["Very poor", "Below expectations", "Good", "Excellent"],
+        ["Not satisfied", "Somewhat dissatisfied", "Satisfied", "Very satisfied"],
+        ["Not helpful", "Slightly helpful", "Helpful", "Very helpful"],
+        ["Very difficult", "Difficult", "Easy", "Very easy"],
+        ["Very unlikely", "Unlikely", "Likely", "Very likely"],
+        ["Not clear", "Somewhat clear", "Clear", "Very clear"]
+      ];
 
-      // --------------------------------------------
-      // VERIFY EXACTLY 15 QUESTIONS
-      // --------------------------------------------
+      const questions = baseQuestions.slice(0, 15).map(
+        (questionText, index) => {
+          const optionSet = optionSets[index % optionSets.length];
 
-      if (
-        !parsed ||
-        !Array.isArray(
-          parsed.questions
-        ) ||
-        parsed.questions.length !==
-          15
-      ) {
-        return res.status(502).json({
-          success: false,
-          message:
-            "AI did not generate exactly 15 questions. Please try again.",
-        });
-      }
-
-      // --------------------------------------------
-      // NORMALIZE QUESTIONS
-      // --------------------------------------------
-
-      const questions =
-        parsed.questions.map(
-          (
-            item,
-            index
-          ) => ({
-            id: `AI_${Date.now()}_${String(
-              index + 1
-            ).padStart(
-              2,
-              "0"
-            )}_${Math.random()
+          return {
+            id: `LOCAL_${Date.now()}_${index + 1}_${Math.random()
               .toString(36)
-              .slice(
-                2,
-                7
-              )}`,
+              .slice(2, 8)}`,
 
-            category:
-              categoryText,
+            category: categoryText,
+            businessType: businessTypeText,
+            specialization: specializationText,
 
-            businessType:
-              businessTypeText,
+            question: questionText,
 
-            specialization:
-              specializationText,
+            options: optionSet.map((text, optionIndex) => ({
+              id: `LOCAL_OPT_${index + 1}_${optionIndex + 1}`,
+              text,
+              score: [1, 2, 4, 5][optionIndex]
+            })),
 
-            question:
-              String(
-                item.question ||
-                  ""
-              )
-                .replace(
-                  /[?؟]+$/g,
-                  ""
-                )
-                .trim(),
-
-            options:
-              Array.isArray(
-                item.options
-              )
-                ? item.options.map(
-                    (
-                      option
-                    ) => ({
-                      text:
-                        String(
-                          option.text ||
-                            ""
-                        ).trim(),
-
-                      score:
-                        Number(
-                          option.score
-                        ),
-                    })
-                  )
-                : [],
-
-            status:
-              "Active",
-
-            source:
-              "AI",
-          })
-        );
-
-      // --------------------------------------------
-      // VALIDATE GENERATED DATA
-      // --------------------------------------------
-
-      const valid =
-        questions.every(
-          (
-            question
-          ) =>
-            question.question &&
-            Array.isArray(
-              question.options
-            ) &&
-            question.options
-              .length === 4 &&
-            question.options.every(
-              (
-                option
-              ) =>
-                option.text &&
-                [
-                  1,
-                  2,
-                  4,
-                  5,
-                ].includes(
-                  option.score
-                )
-            )
-        );
-
-      if (!valid) {
-        return res.status(502).json({
-          success: false,
-          message:
-            "AI generated an invalid question or answer format. Please try again.",
-        });
-      }
-
-      // --------------------------------------------
-      // SUCCESS
-      // --------------------------------------------
-
-      console.log(
-        `AI generated ${questions.length} questions successfully.`
+            status: "Active",
+            source: "LOCAL"
+          };
+        }
       );
+
+      if (questions.length !== 15) {
+        throw new Error("The local generator must return exactly 15 questions.");
+      }
 
       return res.json({
         success: true,
-
-        message:
-          "15 questions generated successfully.",
-
+        message: "15 questions generated successfully using the local generator.",
         data: {
-          category:
-            categoryText,
-
-          businessType:
-            businessTypeText,
-
-          specialization:
-            specializationText,
-
-          questions,
-        },
+          category: categoryText,
+          businessType: businessTypeText,
+          specialization: specializationText,
+          source: "LOCAL",
+          questions
+        }
       });
+
     } catch (error) {
-      console.error(
-        "AI question generation error:",
-        error
-      );
+      console.error("Local question generation error:", error);
 
-      const status =
-        error?.status &&
-        Number.isInteger(
-          error.status
-        )
-          ? error.status
-          : 500;
-
-      return res.status(status).json({
+      return res.status(500).json({
         success: false,
-
-        message:
-          error?.message ||
-          "Failed to generate questions with AI. Please try again.",
+        message: error.message || "Failed to generate local questions."
       });
     }
   }
@@ -1021,7 +1364,8 @@ app.get(
     });
   }
 );
-  // --------------------------------------------------
+
+// --------------------------------------------------
 // CHANGE ADMIN PASSWORD
 // --------------------------------------------------
 
@@ -1117,7 +1461,6 @@ app.put(
     }
   }
 );
-
 
 /* =========================================================
    FORGOT ADMIN PASSWORD - SEND / RESEND OTP
@@ -1218,7 +1561,6 @@ app.post("/api/auth/forgot-password", async (req, res) => {
   }
 });
 
-
 /* =========================================================
    VERIFY OTP - MUST SUCCEED BEFORE SHOWING PASSWORD FIELDS
 ========================================================= */
@@ -1290,7 +1632,6 @@ app.post("/api/auth/verify-reset-otp", async (req, res) => {
   }
 });
 
-
 /* =========================================================
    RESET PASSWORD - ONLY AFTER OTP VERIFICATION
 ========================================================= */
@@ -1314,7 +1655,8 @@ app.post("/api/auth/reset-password", async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "A valid email and password of at least 8 characters are required.",
+        message:
+          "A valid email and password of at least 8 characters are required.",
       });
     }
 
@@ -1338,7 +1680,10 @@ app.post("/api/auth/reset-password", async (req, res) => {
       });
     }
 
-    credential.passwordHash = await bcrypt.hash(newPassword, 12);
+    credential.passwordHash = await bcrypt.hash(
+      newPassword,
+      12
+    );
 
     // Invalidate the OTP after a successful password reset.
     credential.resetOtpHash = undefined;
@@ -1500,7 +1845,10 @@ app.post("/api/auth/reset-password", async (req, res) => {
       .trim()
       .toLowerCase();
 
-    const passwordHash = await bcrypt.hash(newPassword, 12);
+    const passwordHash = await bcrypt.hash(
+      newPassword,
+      12
+    );
 
     // Atomically validate and consume the token.
     const updatedCredential =
@@ -2022,15 +2370,9 @@ async function startServer() {
       "MongoDB connected successfully"
     );
 
-    if (OPENAI_API_KEY) {
-      console.log(
-        `OpenAI question generation enabled using model: ${OPENAI_MODEL}`
-      );
-    } else {
-      console.log(
-        "OpenAI question generation is not configured yet."
-      );
-    }
+    console.log(
+      "Free local question generation enabled. No OpenAI API credits required."
+    );
 
     app.listen(
       PORT,
