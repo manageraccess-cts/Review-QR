@@ -457,28 +457,34 @@ const Businesses = ({ onNavigate }) => {
       const latestBusiness =
         await fetchBusiness(business.id);
 
-      setSelectedBusiness(latestBusiness);
+      const businessDetails = latestBusiness?.data || latestBusiness;
+      setSelectedBusiness(businessDetails);
 
       setEditForm({
-        ...latestBusiness,
-
+        ...businessDetails,
         name:
-          latestBusiness.name || "",
+          businessDetails.name || "",
 
         category:
-          latestBusiness.category || "",
+          businessDetails.category || "",
+
+        businessType:
+          businessDetails.businessType || "",
+
+        specialization:
+          businessDetails.specialization || "",
 
         phone:
-          latestBusiness.phone || "",
+          businessDetails.phone || "",
 
         address:
-          latestBusiness.address || "",
+          businessDetails.address || "",
 
         googleReviewUrl:
-          latestBusiness.googleReviewUrl || "",
+          businessDetails.googleReviewUrl || "",
 
         status:
-          latestBusiness.status || "Active",
+          businessDetails.status || "Active",
       });
     } catch (err) {
       console.error(
@@ -520,10 +526,7 @@ const Businesses = ({ onNavigate }) => {
 
     if (
       !editForm.name?.trim() ||
-      !editForm.category?.trim() ||
-      !editForm.phone?.trim() ||
-      !editForm.address?.trim() ||
-      !editForm.googleReviewUrl?.trim()
+      !editForm.category?.trim()
     ) {
       setModalError(
         "Please fill in all required fields."
@@ -537,37 +540,23 @@ const Businesses = ({ onNavigate }) => {
 
       setModalError("");
 
-      // Preserve the existing business configuration,
-      // including selected questions and QR-related fields.
+      // Preserve the existing business ID, QR configuration and all other
+      // stored fields. Only the editable business details are changed here.
       const businessData = {
         ...selectedBusiness,
         ...editForm,
-
-        name:
-          editForm.name.trim(),
-
-        category:
-          editForm.category.trim(),
-
-        phone:
-          editForm.phone.trim(),
-
-        address:
-          editForm.address.trim(),
-
-        googleReviewUrl:
-          editForm.googleReviewUrl.trim(),
+        name: editForm.name.trim(),
+        category: editForm.category.trim(),
+        businessType: editForm.businessType?.trim() || "",
+        specialization: editForm.specialization?.trim() || "",
+        phone: editForm.phone?.trim() || "",
+        address: editForm.address?.trim() || "",
+        googleReviewUrl: editForm.googleReviewUrl?.trim() || "",
       };
-
-      const updatedBusiness =
-        await updateBusiness(
-          selectedBusiness.id,
-          businessData
-        );
-
-      setSelectedBusiness(
-        updatedBusiness
-      );
+      const response = await updateBusiness(selectedBusiness.id, businessData);
+      const updatedBusiness = response?.data || response || businessData;
+      setSelectedBusiness(updatedBusiness);
+      await refreshBusinesses();
 
       setModalMode("view");
     } catch (err) {
@@ -612,28 +601,17 @@ const Businesses = ({ onNavigate }) => {
 
     setEditForm({
       ...selectedBusiness,
-
-      name:
-        selectedBusiness.name || "",
-
-      category:
-        selectedBusiness.category || "",
-
-      phone:
-        selectedBusiness.phone || "",
-
-      address:
-        selectedBusiness.address || "",
-
-      googleReviewUrl:
-        selectedBusiness.googleReviewUrl || "",
-
-      status:
-        selectedBusiness.status || "Active",
+      name: selectedBusiness.name || "",
+      category: selectedBusiness.category || "",
+      businessType: selectedBusiness.businessType || "",
+      specialization: selectedBusiness.specialization || "",
+      phone: selectedBusiness.phone || "",
+      address: selectedBusiness.address || "",
+      googleReviewUrl: selectedBusiness.googleReviewUrl || "",
+      status: selectedBusiness.status || "Active",
     });
 
     setModalError("");
-
     setModalMode("edit");
   };
 
@@ -1771,6 +1749,16 @@ const Businesses = ({ onNavigate }) => {
                     ],
 
                     [
+                      "Business Type",
+                      selectedBusiness.businessType,
+                    ],
+
+                    [
+                      "Specialization",
+                      selectedBusiness.specialization,
+                    ],
+
+                    [
                       "Phone Number",
                       selectedBusiness.phone,
                     ],
@@ -1879,10 +1867,19 @@ const Businesses = ({ onNavigate }) => {
 
                             return (
 
-                              <li
-                                key={`${index}-${questionText}`}
-                              >
-                                {questionText}
+                              <li key={`${index}-${questionText}`}>
+                                <strong>{questionText}</strong>
+                                {Array.isArray(question?.options) && question.options.length > 0 && (
+                                  <ul style={{ marginTop: 8, marginBottom: 12 }}>
+                                    {question.options.map((option, optionIndex) => (
+                                      <li key={`${index}-option-${optionIndex}`}>
+                                        {typeof option === "string"
+                                          ? option
+                                          : `${option?.emoji || ""} ${option?.text || option?.label || option?.value || ""}${option?.score !== undefined ? ` (Score: ${option.score})` : ""}`}
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
                               </li>
 
                             );
@@ -1942,138 +1939,54 @@ const Businesses = ({ onNavigate }) => {
                 <div className="business-modal-body">
 
                   <div className="business-edit-grid">
-
                     <label>
-
                       Business Name *
-
-                      <input
-                        name="name"
-                        value={
-                          editForm.name || ""
-                        }
-                        onChange={
-                          handleEditChange
-                        }
-                        required
-                      />
-
+                      <input name="name" value={editForm.name || ""} onChange={handleEditChange} required />
                     </label>
 
-
                     <label>
-
                       Category *
-
-                      <input
-                        name="category"
-                        value={
-                          editForm.category ||
-                          ""
-                        }
-                        onChange={
-                          handleEditChange
-                        }
-                        required
-                      />
-
+                      <input name="category" value={editForm.category || ""} onChange={handleEditChange} required />
                     </label>
 
-
                     <label>
-
-                      Phone Number *
-
-                      <input
-                        name="phone"
-                        type="tel"
-                        value={
-                          editForm.phone || ""
-                        }
-                        onChange={
-                          handleEditChange
-                        }
-                        required
-                      />
-
+                      Business Type
+                      <input name="businessType" value={editForm.businessType || ""} onChange={handleEditChange} />
                     </label>
 
+                    <label>
+                      Specialization
+                      <input name="specialization" value={editForm.specialization || ""} onChange={handleEditChange} />
+                    </label>
 
                     <label>
+                      Phone Number
+                      <input name="phone" type="tel" value={editForm.phone || ""} onChange={handleEditChange} />
+                    </label>
 
+                    <label>
                       Status
-
-                      <select
-                        name="status"
-                        value={
-                          editForm.status ||
-                          "Active"
-                        }
-                        onChange={
-                          handleEditChange
-                        }
-                      >
-
-                        <option value="Active">
-                          Active
-                        </option>
-
-                        <option value="Inactive">
-                          Inactive
-                        </option>
-
+                      <select name="status" value={editForm.status || "Active"} onChange={handleEditChange}>
+                        <option value="Active">Active</option>
+                        <option value="Inactive">Inactive</option>
                       </select>
-
                     </label>
 
-
                     <label className="business-edit-full">
-
-                      Business Address *
-
-                      <textarea
-                        name="address"
-                        rows="3"
-                        value={
-                          editForm.address ||
-                          ""
-                        }
-                        onChange={
-                          handleEditChange
-                        }
-                        required
-                      />
-
+                      Business Address
+                      <textarea name="address" rows="3" value={editForm.address || ""} onChange={handleEditChange} />
                     </label>
 
-
                     <label className="business-edit-full">
-
-                      Google Review URL *
-
-                      <input
-                        name="googleReviewUrl"
-                        type="url"
-                        value={
-                          editForm.googleReviewUrl ||
-                          ""
-                        }
-                        onChange={
-                          handleEditChange
-                        }
-                        required
-                      />
-
+                      Google Review URL
+                      <input name="googleReviewUrl" type="url" value={editForm.googleReviewUrl || ""} onChange={handleEditChange} />
                     </label>
 
                   </div>
 
-
                   <p className="business-edit-note">
 
-                    Existing selected questions
-                    and QR configuration will be
-                    preserved.
+Business name and category are required. Phone number, address and Google Review URL are optional. Existing selected questions, Business ID and QR configuration are preserved.
 
                   </p>
 

@@ -68,7 +68,13 @@ const CATEGORY_PROFILES = {
     if (/\bshowroom\b/.test(text)) return /model|vehicle|car|bike/.test(text) ? "available models and showroom displays" : "showroom layout and product displays";
     if (/option|selection|product range|range of products/.test(text)) return "available product options and selection";
     if (/furniture|sofa|wardrobe|curtain|mattress|interior|decor|material|finish|product|model|item|display/.test(text)) return "product quality, selection and finish";
-    if (/stylist|hair|skin|facial|massage|salon|spa|nail|makeup|beauty/.test(text)) return "beauty treatment and salon service";
+   // Apply beauty-related wording only to actual beauty businesses.
+if (
+  /beauty|wellness|salon|spa/.test(profile) &&
+  /stylist|hair|skin|facial|massage|salon|spa|nail|makeup|beauty/.test(text)
+) {
+  return "beauty treatment and salon service";
+}
     if (/clean|cleanliness|hygiene|sanit|tidy|neat|maintenance|maintained|upkeep/.test(text)) return "cleanliness and upkeep";
     if (/safe|safety|secure|security|guard|privacy/.test(text)) return "safety and security arrangements";
     if (/staff|employee|team|waiter|manager|reception|front desk|helpful|friendly|polite|professional/.test(text)) return "staff assistance and customer service";

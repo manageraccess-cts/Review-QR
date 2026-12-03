@@ -18,6 +18,51 @@ const getOptionText = (option) =>
     ).trim()
     : String(option ?? "").trim();
 
+  // Correct reversed answer text in older saved questions.
+// Keep the original emoji and score in their positions.
+
+
+// Correct reversed answer order in older saved questions.
+// Move the complete option object so its text, emoji and score
+// always stay together.
+
+const normalizeLegacyOptionOrder = (options = []) => {
+  if (!Array.isArray(options) || options.length !== 4) {
+    return options;
+  }
+
+  const normalizeText = (text) =>
+    String(text || "")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const isNegative = (text) => {
+    const value = normalizeText(text);
+
+    return /\b(very poor|extremely poor|poor|bad|terrible|awful|worst|dissatisfied|unsatisfied|unhappy|disappointed|disappointing|uncomfortable|inconvenient|difficult|confusing|unclear|unhelpful|unfriendly|rude|unprofessional|unreliable|unsafe|insecure|not secure|not safe|not clean|dirty|unhygienic|unlikely|not likely|not recommend|not satisfied|not comfortable|not good|not helpful|not friendly|never|no|below expectations|needs improvement|lacking|frustrating|delayed|slow|overpriced|not worth)\b/i.test(value);
+  };
+
+  const isPositive = (text) => {
+    const value = normalizeText(text);
+
+    return /\b(excellent|outstanding|exceptional|amazing|wonderful|fantastic|great|good|best|satisfied|happy|pleased|comfortable|convenient|easy|clear|helpful|friendly|welcoming|professional|reliable|secure|safe|clean|hygienic|likely|recommend|definitely|always|smooth|prompt|quick|efficient|affordable|worthwhile|well maintained|high quality|very good|very comfortable|very secure|very satisfied)\b/i.test(value)
+      && !isNegative(value);
+  };
+
+  const firstText = getOptionText(options[0]);
+  const lastText = getOptionText(options[3]);
+
+  // If the saved options are reversed, reverse the COMPLETE objects.
+  // This preserves each option's original score, emoji and text.
+  if (isNegative(firstText) && isPositive(lastText)) {
+    return [...options].reverse();
+  }
+
+  return options;
+};
+
 const getOptionScoreByIndex = (
   index,
   total
@@ -1497,22 +1542,24 @@ const Review = () => {
                     )
                     .filter(Boolean)
                   : [];
-
-                  return {
-                    ...selectedQuestion,
-                    id:
-                      selectedQuestion.id ||
-                      `saved-question-${index + 1}`,
-                    question:
-                      String(
-                        selectedQuestion.question
-                      ).trim(),
-                    options,
-                    professionalOptions: getProfessionalOptionLabels(
-                      selectedQuestion,
-                      4
-                    ),
-                  };
+                  const correctedOptions =
+  normalizeLegacyOptionOrder(options);
+  
+  return {
+    ...selectedQuestion,
+    id:
+      selectedQuestion.id ||
+      `saved-question-${index + 1}`,
+    question:
+      String(
+        selectedQuestion.question
+      ).trim(),
+    options: correctedOptions,
+    professionalOptions: getProfessionalOptionLabels(
+      selectedQuestion,
+      4
+    ),
+  };
             }
 
             const question =
