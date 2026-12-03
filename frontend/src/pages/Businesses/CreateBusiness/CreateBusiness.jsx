@@ -529,79 +529,75 @@ const CATEGORY_CONFIG = {
   },
 };
 const normalizeGeneratedQuestions = (response) => {
+  // Support the common response shapes returned by the existing API helper.
   const raw =
-    response?.questions ||
+    response?.data?.data?.questions ||
     response?.data?.questions ||
+    response?.questions ||
     response?.output?.questions ||
     [];
-  if (!Array.isArray(raw)) {
-    return [];
+
+  if (!Array.isArray(raw) || raw.length !== 30) {
+    throw new Error("OpenAI must generate exactly 30 questions.");
   }
-  return raw
-    .map((item, index) => {
-      const options =
-        Array.isArray(item?.options)
-          ? item.options
-            .map((option, optionIndex) => {
-              if (
-                option &&
-                typeof option === "object"
-              ) {
-                return {
-                  id:
-                    option.id ||
-                    `AI_OPT_${index + 1}_${optionIndex + 1
-                    }`,
-                  text:
-                    String(
-                      option.text ||
-                      option.label ||
-                      option.value ||
-                      ""
-                    ).trim(),
-                  score:
-                    Number.isFinite(
-                      Number(option.score)
-                    )
-                      ? Number(option.score)
-                      : [1, 2, 4, 5][
-                      optionIndex
-                      ],
-                };
-              }
-              return {
-                id:
-                  `AI_OPT_${index + 1}_${optionIndex + 1
-                  }`,
-                text:
-                  String(option || "").trim(),
-                score:
-                  [1, 2, 4, 5][optionIndex],
-              };
-            })
-            .filter((option) => option.text)
-          : [];
+
+  const expectedScores = [5, 4, 2, 1];
+  const seenQuestions = new Set();
+
+  return raw.map((item, questionIndex) => {
+    const question = String(item?.question || item?.text || "").trim();
+    if (!question) {
+      throw new Error(`Question ${questionIndex + 1} is empty.`);
+    }
+
+    const normalizedQuestion = question.toLowerCase().replace(/\s+/g, " ");
+    if (seenQuestions.has(normalizedQuestion)) {
+      throw new Error(`OpenAI generated a duplicate question at position ${questionIndex + 1}.`);
+    }
+    seenQuestions.add(normalizedQuestion);
+
+    if (!Array.isArray(item?.options) || item.options.length !== 4) {
+      throw new Error(`Question ${questionIndex + 1} must contain exactly four options.`);
+    }
+
+    const options = item.options.map((option, optionIndex) => {
+      const text = String(option?.text || option?.label || option?.value || "").trim();
+      const emoji = String(option?.emoji || "").trim();
+      const score = Number(option?.score);
+
+      if (!text) {
+        throw new Error(`Option ${optionIndex + 1} of question ${questionIndex + 1} has no text.`);
+      }
+      if (!emoji) {
+        throw new Error(`Option ${optionIndex + 1} of question ${questionIndex + 1} has no emoji.`);
+      }
+      if (!Number.isFinite(score) || score !== expectedScores[optionIndex]) {
+        throw new Error(`Question ${questionIndex + 1} options must be ordered with scores 5, 4, 2, 1.`);
+      }
+
       return {
-        id:
-          item?.id ||
-          `AI_Q_${Date.now()}_${index + 1}`,
-        question:
-          String(
-            item?.question || item?.text || ""
-          )
-            .replace(/[?؟]+$/g, "")
-            .trim(),
-        options,
-        category: item?.category || "",
-        status: item?.status || "Active",
+        id: option?.id || `AI_OPT_${questionIndex + 1}_${optionIndex + 1}`,
+        text,
+        emoji,
+        score,
       };
-    })
-    .filter(
-      (item) =>
-        item.question &&
-        item.options.length === 4
-    )
-    .slice(0, 15);
+    });
+
+    if (new Set(options.map((option) => option.text.toLowerCase())).size !== 4) {
+      throw new Error(`Question ${questionIndex + 1} contains duplicate answer options.`);
+    }
+
+    return {
+      id: item?.id || `AI_Q_${Date.now()}_${questionIndex + 1}`,
+      question: question.replace(/[?؟]+$/g, "").trim(),
+      options,
+      category: item?.category || "",
+      businessType: item?.businessType || "",
+      specialization: item?.specialization || "",
+      status: item?.status || "Active",
+      source: "OPENAI",
+    };
+  });
 };
 const CUSTOM_CATEGORY_CONFIG_KEY = "reviewqr_custom_category_config_v1";
 const loadCustomCategoryConfig = () => {
@@ -640,173 +636,79 @@ const saveCustomCategoryConfig = (config) => {
     );
   }
 };
-const mergeCategoryConfig = (
-  baseConfig,
-  customConfig
-) => {
+const mergeCategoryConfig = (baseConfig, customConfig) => {
   const merged = {};
 
-  Object.entries(baseConfig || {}).forEach(
-    ([category, config]) => {
-      merged[category] = {
-        types: [...(config?.types || [])],
-        specializations: [
-          ...(config?.specializations || []),
-        ],
-      };
-    }
-  );
+  Object.entries(baseConfig || {}).forEach(([category, config]) => {
+    merged[category] = {
+      types: [...(config?.types || [])],
+      specializations: [...(config?.specializations || [])],
+      includeOther: [...(config?.types || []), ...(config?.specializations || [])].includes("Other"),
+    };
+  });
 
   const categoryAliases = {
     PG: "PGs & Stays",
     Glass: "Glass & Aluminium",
   };
 
-  Object.entries(customConfig || {}).forEach(
-    ([originalCategory, config]) => {
-      const category =
-        categoryAliases[originalCategory] ||
-        originalCategory;
+  Object.entries(customConfig || {}).forEach(([originalCategory, config]) => {
+    const category = categoryAliases[originalCategory] || originalCategory;
+    const existing = merged[category] || {
+      types: [],
+      specializations: [],
+      includeOther: false,
+    };
 
-      const existing = merged[category] || {
-        types: [],
-        specializations: [],
-      };
+    const uniqueValues = (values) => {
+      const seen = new Set();
+      return (Array.isArray(values) ? values : []).filter((value) => {
+        const clean = String(value || "").trim();
+        const normalized = clean.toLowerCase();
+        if (!normalized || normalized === "other" || seen.has(normalized)) return false;
+        seen.add(normalized);
+        return true;
+      });
+    };
 
-      const uniqueValues = (values) => {
-        const seen = new Set();
+    const types = config?.managed
+      ? uniqueValues(config.types)
+      : uniqueValues([...(existing.types || []), ...(config?.types || [])]);
 
-        return values.filter((value) => {
-          const normalized = String(value)
-            .trim()
-            .toLowerCase();
+    const specializations = config?.managed
+      ? uniqueValues(config.specializations)
+      : uniqueValues([...(existing.specializations || []), ...(config?.specializations || [])]);
 
-          if (!normalized || seen.has(normalized)) {
-            return false;
-          }
+    const includeOther = typeof config?.includeOther === "boolean"
+      ? config.includeOther
+      : Boolean(existing.includeOther);
 
-          seen.add(normalized);
-          return true;
-        });
-      };
+    merged[category] = {
+      types: includeOther ? [...types, "Other"] : types,
+      specializations: includeOther ? [...specializations, "Other"] : specializations,
+      includeOther,
+    };
+  });
 
-      merged[category] = {
-        types: uniqueValues([
-          ...(existing.types || []),
-          ...(config?.types || []),
-        ]),
-        specializations: uniqueValues([
-          ...(existing.specializations || []),
-          ...(config?.specializations || []),
-        ]),
-      };
+  Object.entries(merged).forEach(([category, config]) => {
+    const includeOther = Boolean(config.includeOther);
+    config.types = (config.types || []).filter((value) => value !== "Other");
+    config.specializations = (config.specializations || []).filter((value) => value !== "Other");
+    if (includeOther) {
+      config.types.push("Other");
+      config.specializations.push("Other");
     }
-  );
+  });
 
-  // Remove duplicate business types across categories
-  // only for the known duplicate legacy entries.
+  // Keep the existing legacy duplicate cleanup.
   merged["Home & Furniture"].types =
     (merged["Home & Furniture"]?.types || []).filter(
-      (type) =>
-        String(type).trim().toLowerCase() !==
-        "glass store"
+      (type) => String(type).trim().toLowerCase() !== "glass store"
     );
 
   return merged;
 };
-const AI_QUESTION_CACHE_PREFIX =
-  "reviewqr_ai_questions_v4";
-const getAIQuestionCacheKey = (
-  category,
-  businessType,
-  specialization
-) => {
-  const normalizedCategory = String(
-    category || ""
-  )
-    .trim()
-    .toLowerCase();
-  const normalizedBusinessType = String(
-    businessType || ""
-  )
-    .trim()
-    .toLowerCase();
-  const normalizedSpecialization = String(
-    specialization || "General"
-  )
-    .trim()
-    .toLowerCase();
-  return `${AI_QUESTION_CACHE_PREFIX}__${encodeURIComponent(
-    normalizedCategory
-  )}__${encodeURIComponent(
-    normalizedBusinessType
-  )}__${encodeURIComponent(
-    normalizedSpecialization
-  )}`;
-};
-const getCachedAIQuestions = (
-  category,
-  businessType,
-  specialization
-) => {
-  try {
-    const key = getAIQuestionCacheKey(
-      category,
-      businessType,
-      specialization
-    );
-    const cached = localStorage.getItem(key);
-    if (!cached) {
-      return null;
-    }
-    const parsed = JSON.parse(cached);
-    if (
-      !Array.isArray(parsed) ||
-      parsed.length !== 15
-    ) {
-      return null;
-    }
-    const validQuestions = parsed.filter(
-      (question) =>
-        question &&
-        question.question &&
-        Array.isArray(question.options) &&
-        question.options.length === 4
-    );
-    return validQuestions.length === 15
-      ? validQuestions
-      : null;
-  } catch (error) {
-    console.warn(
-      "Unable to read cached AI questions:",
-      error
-    );
-    return null;
-  }
-};
-const cacheAIQuestions = (
-  category,
-  businessType,
-  specialization,
-  generatedQuestions
-) => {
-  try {
-    const key = getAIQuestionCacheKey(
-      category,
-      businessType,
-      specialization
-    );
-    localStorage.setItem(
-      key,
-      JSON.stringify(generatedQuestions)
-    );
-  } catch (error) {
-    console.warn(
-      "Unable to cache AI questions:",
-      error
-    );
-  }
-};
+
 const CreateBusiness = ({
   onNavigate,
 }) => {
@@ -826,8 +728,15 @@ const CreateBusiness = ({
   const [categoryManager, setCategoryManager] =
     useState({
       open: false,
-      mode: "category",
+      mode: "manage",
     });
+  const [editingCategory, setEditingCategory] = useState("");
+  const [categoryDraft, setCategoryDraft] = useState({
+    types: [],
+    specializations: [],
+    includeOther: false,
+  });
+  const [managerTab, setManagerTab] = useState("categories");
   const [newCategoryName, setNewCategoryName] =
     useState("");
   const [newBusinessType, setNewBusinessType] =
@@ -901,217 +810,186 @@ const CreateBusiness = ({
       formData.category,
     ]);
     const displayedQuestions = aiQuestions;
-  const selectedQuestionObjects =
-    useMemo(() => {
-      return formData.selectedQuestions
-        .map((id) =>
-          displayedQuestions.find(
-            (question) =>
-              question.id === id
-          )
-        )
-        .filter(Boolean);
-    }, [
-      formData.selectedQuestions,
-      displayedQuestions,
-    ]);
+  const selectedQuestionObjects = displayedQuestions;
   const [categoryManagerError, setCategoryManagerError] =
     useState("");
   const persistCategoryConfig = (nextConfig) => {
     setCustomCategoryConfig(nextConfig);
     saveCustomCategoryConfig(nextConfig);
   };
-  const openCategoryManager = (mode) => {
-    setCategoryManagerError("");
-    setCategoryManager({
-      open: true,
-      mode,
-    });
+
+  const openCategoryManager = () => {
+    setCategoryManager({ open: true, mode: "manage" });
+    setManagerTab("categories");
+    setEditingCategory("");
     setNewCategoryName("");
     setNewBusinessType("");
     setNewSpecialization("");
+    setCategoryManagerError("");
+    setCategoryDraft({ types: [], specializations: [], includeOther: false });
   };
+
   const closeCategoryManager = () => {
-    setCategoryManager({
-      open: false,
-      mode: "category",
-    });
-    setCategoryManagerError("");
+    setCategoryManager({ open: false, mode: "manage" });
+    setEditingCategory("");
     setNewCategoryName("");
     setNewBusinessType("");
     setNewSpecialization("");
+    setCategoryManagerError("");
   };
-  const addCategoryConfigValue = (
-    category,
-    field,
-    value
-  ) => {
-    const cleanValue = String(
-      value || ""
-    ).trim();
-    if (!category || !cleanValue) {
-      return false;
+
+  const beginEditCategory = (category) => {
+    const config = allCategoryConfig[category] || {};
+    setEditingCategory(category);
+    setCategoryDraft({
+      types: (config.types || []).filter((value) => value !== "Other"),
+      specializations: (config.specializations || []).filter((value) => value !== "Other"),
+      includeOther: Boolean(config.includeOther),
+    });
+    setNewBusinessType("");
+    setNewSpecialization("");
+    setCategoryManagerError("");
+    setManagerTab("options");
+  };
+
+  const addDraftValue = (field) => {
+    const value = (field === "types" ? newBusinessType : newSpecialization).trim();
+    if (!value) {
+      setCategoryManagerError(`Please enter a ${field === "types" ? "business type" : "specialization"}.`);
+      return;
     }
-    const current =
-      customCategoryConfig[category] || {
-        types: [],
-        specializations: [],
-      };
-    const existingValues = [
-      ...(
-        allCategoryConfig[category]?.[field] || []
-      ),
-    ];
-    const alreadyExists = existingValues.some(
-      (item) =>
-        String(item)
-          .trim()
-          .toLowerCase() ===
-        cleanValue.toLowerCase()
+    const exists = categoryDraft[field].some(
+      (item) => item.toLowerCase() === value.toLowerCase()
     );
-    if (alreadyExists) {
-      return false;
+    if (exists || value.toLowerCase() === "other") {
+      setCategoryManagerError(`This ${field === "types" ? "business type" : "specialization"} already exists.`);
+      return;
     }
-    const nextConfig = {
-      ...customCategoryConfig,
-      [category]: {
-        types: [
-          ...(current.types || []),
-        ],
-        specializations: [
-          ...(current.specializations || []),
-        ],
-      },
-    };
-    nextConfig[category][field] = [
-      ...nextConfig[category][field],
-      cleanValue,
-    ];
-    persistCategoryConfig(nextConfig);
-    return true;
+    setCategoryDraft((current) => ({
+      ...current,
+      [field]: [...current[field], value],
+    }));
+    if (field === "types") setNewBusinessType("");
+    else setNewSpecialization("");
+    setCategoryManagerError("");
   };
-  const handleSaveCategoryManager = () => {
-    const mode = categoryManager.mode;
-    if (mode === "category") {
-      const categoryName =
-        newCategoryName.trim();
-      if (!categoryName) {
-        setCategoryManagerError(
-          "Please enter a category name."
-        );
-        return;
-      }
-      const categoryExists = Object.keys(
-        allCategoryConfig
-      ).some(
-        (category) =>
-          category.toLowerCase() ===
-          categoryName.toLowerCase()
-      );
-      if (categoryExists) {
-        setCategoryManagerError(
-          "This category already exists. Use the + buttons to add a business type or specialization to it."
-        );
-        return;
-      }
-      const type =
-        newBusinessType.trim();
-      const specialization =
-        newSpecialization.trim();
-      const nextConfig = {
-        ...customCategoryConfig,
-        [categoryName]: {
-          types: type
-            ? [type]
-            : [],
-          specializations: specialization
-            ? [specialization]
-            : [],
+
+  const removeDraftValue = (field, value) => {
+    setCategoryDraft((current) => ({
+      ...current,
+      [field]: current[field].filter((item) => item !== value),
+    }));
+  };
+
+  const getManagedSnapshot = (source = allCategoryConfig) =>
+    Object.fromEntries(
+      Object.entries(source).map(([category, config]) => [
+        category,
+        {
+          types: (config.types || []).filter((value) => value !== "Other"),
+          specializations: (config.specializations || []).filter((value) => value !== "Other"),
+          includeOther: Boolean(config.includeOther),
+          managed: true,
         },
-      };
-      persistCategoryConfig(nextConfig);
+      ])
+    );
+
+  const saveCategoryDraft = () => {
+    const categoryName = editingCategory || newCategoryName.trim();
+    if (!categoryName) {
+      setCategoryManagerError("Please enter a category name.");
+      return;
+    }
+
+    const duplicate = Object.keys(allCategoryConfig).some(
+      (category) =>
+        category.toLowerCase() === categoryName.toLowerCase() &&
+        category !== editingCategory
+    );
+    if (duplicate) {
+      setCategoryManagerError("This category already exists.");
+      return;
+    }
+
+    if (
+      !categoryDraft.types.length &&
+      !categoryDraft.specializations.length &&
+      !categoryDraft.includeOther
+    ) {
+      setCategoryManagerError("Add at least one business type or specialization.");
+      return;
+    }
+
+    const snapshot = getManagedSnapshot();
+    snapshot[categoryName] = {
+      types: [...categoryDraft.types],
+      specializations: [...categoryDraft.specializations],
+      includeOther: Boolean(categoryDraft.includeOther),
+      managed: true,
+    };
+
+    persistCategoryConfig(snapshot);
+
+    if (!editingCategory) {
       setFormData((current) => ({
         ...current,
         category: categoryName,
-        businessType: type || "",
-        specialization: specialization || "",
-        selectedQuestions: [],
-      }));
-      setAiQuestions([]);
-      setCustomSpecialization("");
-      setQuestionsGenerated(false);
-      closeCategoryManager();
-      return;
-    }
-    if (!formData.category) {
-      setCategoryManagerError(
-        "Please select a category first."
-      );
-      return;
-    }
-    if (mode === "businessType") {
-      const type =
-        newBusinessType.trim();
-      if (!type) {
-        setCategoryManagerError(
-          "Please enter a business type."
-        );
-        return;
-      }
-      if (
-        !addCategoryConfigValue(
-          formData.category,
-          "types",
-          type
-        )
-      ) {
-        setCategoryManagerError(
-          "This business type already exists for the selected category."
-        );
-        return;
-      }
-      setFormData((current) => ({
-        ...current,
-        businessType: type,
+        businessType: "",
         specialization: "",
         selectedQuestions: [],
       }));
       setAiQuestions([]);
-      setCustomSpecialization("");
       setQuestionsGenerated(false);
-      closeCategoryManager();
-      return;
-    }
-    if (mode === "specialization") {
-      const specialization =
-        newSpecialization.trim();
-      if (!specialization) {
-        setCategoryManagerError(
-          "Please enter a specialization."
-        );
-        return;
-      }
-      if (
-        !addCategoryConfigValue(
-          formData.category,
-          "specializations",
-          specialization
-        )
-      ) {
-        setCategoryManagerError(
-          "This specialization already exists for the selected category."
-        );
-        return;
-      }
+      setCustomSpecialization("");
+    } else if (formData.category === editingCategory) {
+      const updatedTypes = categoryDraft.types;
+      const updatedSpecializations = categoryDraft.specializations;
       setFormData((current) => ({
         ...current,
-        specialization,
+        businessType: updatedTypes.includes(current.businessType) ? current.businessType : "",
+        specialization: updatedSpecializations.includes(current.specialization) ||
+          (categoryDraft.includeOther && current.specialization === "Other")
+          ? current.specialization
+          : "",
+        selectedQuestions: [],
       }));
       setAiQuestions([]);
       setQuestionsGenerated(false);
-      closeCategoryManager();
+    }
+
+    setEditingCategory("");
+    setNewCategoryName("");
+    setCategoryDraft({ types: [], specializations: [], includeOther: false });
+    setManagerTab("categories");
+    setCategoryManagerError("");
+  };
+
+  const deleteCategory = (category) => {
+    const confirmed = window.confirm(`Delete the "${category}" category and its business types and specializations?`);
+    if (!confirmed) return;
+
+    const snapshot = getManagedSnapshot();
+    delete snapshot[category];
+    persistCategoryConfig(snapshot);
+
+    if (formData.category === category) {
+      setFormData((current) => ({
+        ...current,
+        category: "",
+        businessType: "",
+        specialization: "",
+        selectedQuestions: [],
+      }));
+      setAiQuestions([]);
+      setQuestionsGenerated(false);
+      setCustomSpecialization("");
+    }
+    if (editingCategory === category) {
+      setEditingCategory("");
+      setManagerTab("categories");
     }
   };
+
   const handleChange = (
     event
   ) => {
@@ -1240,136 +1118,97 @@ const CreateBusiness = ({
         ).length === 0
       );
     };
-  const generateAIQuestions =
-    async () => {
-      if (
-        !formData.category ||
-        !formData.businessType
-      ) {
-        return;
-      }
-      setIsGeneratingQuestions(
-        true
-      );
-      setErrors(
-        (current) => ({
-          ...current,
-          questions: "",
-        })
-      );
-      try {
-        /*
-        * First check whether these exact
-        * Category + Business Type + Specialization
-        * questions already exist.
-        */
-        const cachedQuestions =
-          getCachedAIQuestions(
-            formData.category,
-            formData.businessType,
-            selectedSpecialization
-          );
-        if (cachedQuestions) {
-          setAiQuestions(
-            cachedQuestions
-          );
-          setQuestionsGenerated(
-            true
-          );
-          setFormData(
-            (current) => ({
-              ...current,
-              selectedQuestions: [],
-            })
-          );
-          setIsGeneratingQuestions(
-            false
-          );
-          return;
-        }
-        /*
-        * No saved questions found.
-        * Generate them only once.
-        */
-        const response =
-          await generateQuestions({
-            category:
-              formData.category,
-            businessType:
-              formData.businessType,
-            specialization:
-              selectedSpecialization,
-            businessName:
-              formData.name.trim(),
-            questionContext: {
-              category:
-                formData.category,
-              businessType:
-                formData.businessType,
-              specialization:
-                selectedSpecialization,
-              instruction:
-                "Generate customer-feedback questions specifically for this exact Category + Business Type + Specialization. Do not use questions that belong to a different industry, service, product, treatment, or specialization. If the specialization is specific, make the relevant questions specific to it.",
-            },
-          });
-        const generated =
-          normalizeGeneratedQuestions(
-            response
-          );
-        if (
-          generated.length !== 15
-        ) {
-          throw new Error(
-            `AI generated ${generated.length} valid questions. Exactly 15 are required.`
-          );
-        }
-        /*
-        * Save the first successful
-        * generation so it can be reused
-        * by future businesses having the
-        * same Category + Business Type + Specialization.
-        */
-        cacheAIQuestions(
-          formData.category,
-          formData.businessType,
-          selectedSpecialization,
-          generated
-        );
-        setAiQuestions(
-          generated
-        );
-        setQuestionsGenerated(
-          true
-        );
-        setFormData(
-          (current) => ({
-            ...current,
-            selectedQuestions: [],
-          })
-        );
-      } catch (error) {
-        console.error(
-          "AI question generation failed:",
-          error
-        );
-        setAiQuestions([]);
-        setQuestionsGenerated(
-          false
-        );
-        setErrors(
-          (current) => ({
-            ...current,
-            questions:
-              error.message ||
-              "Unable to generate questions. Please check your OpenAI API key and try again.",
-          })
-        );
-      } finally {
-        setIsGeneratingQuestions(
-          false
+  const generateAIQuestions = async () => {
+    if (!formData.category || !formData.businessType) {
+      setErrors((current) => ({
+        ...current,
+        questions: "Please select a category and business type before generating questions.",
+      }));
+      return false;
+    }
+
+    setIsGeneratingQuestions(true);
+    setAiQuestions([]);
+    setQuestionsGenerated(false);
+    setFormData((current) => ({
+      ...current,
+      selectedQuestions: [],
+    }));
+    setErrors((current) => ({
+      ...current,
+      questions: "",
+    }));
+
+    try {
+      const businessContext = {
+        category: formData.category.trim(),
+        businessType: formData.businessType.trim(),
+        specialization: selectedSpecialization.trim(),
+        businessName: formData.name.trim(),
+      };
+
+      const instruction = `Generate exactly 30 original customer-feedback questions for this specific business.
+
+BUSINESS DETAILS:
+Business name: ${businessContext.businessName}
+Category: ${businessContext.category}
+Business type: ${businessContext.businessType}
+Specialization: ${businessContext.specialization}
+
+STRICT REQUIREMENTS:
+1. Every question must be directly relevant to this exact business category, business type, and specialization. Do not use generic questions that could belong to an unrelated business.
+2. Generate exactly four answer options for every question.
+3. Order each question's options from most positive to most negative.
+4. Every option must include its own text, a relevant emoji, and a numeric score attached to that option. The scores in displayed order must be 5, 4, 2, 1.
+5. Option wording, emoji, and score must describe the same sentiment.
+6. Avoid duplicate or near-duplicate questions.
+7. Return structured JSON only, with a top-level questions array. Each question must contain question and options; each option must contain text, emoji, and score.
+8. Do not return explanations, markdown fences, or any extra text.`;
+
+      const response = await generateQuestions({
+        ...businessContext,
+        questionContext: {
+          ...businessContext,
+          instruction,
+        },
+        instruction,
+        count: 30,
+        optionsPerQuestion: 4,
+      });
+
+      if (response?.success === false || response?.data?.success === false) {
+        throw new Error(
+          response?.message ||
+          response?.data?.message ||
+          "OpenAI could not generate the questions. Please try again."
         );
       }
-    };
+
+      const generated = normalizeGeneratedQuestions(response);
+
+      setAiQuestions(generated);
+      setQuestionsGenerated(true);
+      setFormData((current) => ({
+        ...current,
+        selectedQuestions: [],
+      }));
+
+      return true;
+    } catch (error) {
+      console.error("OpenAI question generation failed:", error);
+      setAiQuestions([]);
+      setQuestionsGenerated(false);
+      setErrors((current) => ({
+        ...current,
+        questions:
+          error?.message ||
+          "Unable to generate questions using OpenAI. Please try again.",
+      }));
+      return false;
+    } finally {
+      setIsGeneratingQuestions(false);
+    }
+  };
   const handleContinue =
     async () => {
       if (step === 1) {
@@ -1379,22 +1218,10 @@ const CreateBusiness = ({
           return;
         }
         setErrors({});
-        setStep(2);
-        await generateAIQuestions();
-        return;
-      }
-      if (step === 2) {
-        if (
-          !questionsGenerated ||
-          aiQuestions.length !== 15
-        ) {
-          setErrors({
-            questions:
-              "Please generate the 15 AI questions first.",
-          });
-          return;
+        const generatedSuccessfully = await generateAIQuestions();
+        if (generatedSuccessfully) {
+          setStep(3);
         }
-        setStep(3);
         return;
       }
       await handleGenerateQR();
@@ -1440,21 +1267,14 @@ const CreateBusiness = ({
       return;
     }
     setErrors({});
-    if (step === 2) {
-      setStep(1);
-      return;
-    }
-    setStep(2);
+    setStep(1);
   };
   const handleGenerateQR =
     async () => {
-      if (
-        selectedQuestionObjects.length !==
-        formData.selectedQuestions.length
-      ) {
+      if (!Array.isArray(aiQuestions) || aiQuestions.length !== 30) {
         setErrors({
           submit:
-            "The selected AI questions could not be prepared. Please go back and select them again.",
+            "Exactly 30 generated questions are required. Please go back and generate the questions again.",
         });
 
         return;
@@ -1491,7 +1311,7 @@ const CreateBusiness = ({
               formData.googleReviewUrl.trim(),
 
             selectedQuestions:
-              selectedQuestionObjects,
+              aiQuestions,
 
             status:
               "Active",
@@ -2014,7 +1834,7 @@ const CreateBusiness = ({
                   Questions
                 </span>
                 <strong>
-                  {selectedQuestionObjects.length} selected
+                  {selectedQuestionObjects.length} generated
                 </strong>
               </div>
               <div className="qr-premium-url">
@@ -2140,69 +1960,24 @@ const CreateBusiness = ({
       </div>
       <div className="create-stepper">
         <div
-          className={`create-step ${step >= 1
-            ? "active"
-            : ""
-            } ${step > 1
-              ? "completed"
-              : ""
-            }`}
+          className={`create-step ${step >= 1 ? "active" : ""} ${step > 1 ? "completed" : ""}`}
         >
           <div className="create-step-number">
-            {step > 1
-              ? "✓"
-              : "1"}
+            {step > 1 ? "✓" : "1"}
           </div>
           <div>
-            <strong>
-              Business Details
-            </strong>
-            <span>
-              Basic information
-            </span>
+            <strong>Business Details</strong>
+            <span>Basic information</span>
           </div>
         </div>
         <div className="create-step-line" />
         <div
-          className={`create-step ${step >= 2
-            ? "active"
-            : ""
-            } ${step > 2
-              ? "completed"
-              : ""
-            }`}
+          className={`create-step ${step >= 3 ? "active" : ""}`}
         >
-          <div className="create-step-number">
-            {step > 2
-              ? "✓"
-              : "2"}
-          </div>
+          <div className="create-step-number">2</div>
           <div>
-            <strong>
-              AI Questions
-            </strong>
-            <span>
-              Generate 15, choose as many as you need
-            </span>
-          </div>
-        </div>
-        <div className="create-step-line" />
-        <div
-          className={`create-step ${step >= 3
-            ? "active"
-            : ""
-            }`}
-        >
-          <div className="create-step-number">
-            3
-          </div>
-          <div>
-            <strong>
-              Review & Generate
-            </strong>
-            <span>
-              Confirm and generate QR
-            </span>
+            <strong>Review & Generate</strong>
+            <span>Confirm and generate QR</span>
           </div>
         </div>
       </div>
@@ -2268,7 +2043,7 @@ const CreateBusiness = ({
                 </select>
                 <button
                   type="button"
-                  onClick={() => openCategoryManager("category")}
+                  onClick={openCategoryManager}
                   title="Add new category"
                   aria-label="Add new category"
                   style={{ width: "42px", minWidth: "42px", height: "42px", border: "1px solid #dbe3f0", borderRadius: "10px", background: "#f7f9ff", color: "#2864e8", fontSize: "24px", fontWeight: 700, lineHeight: 1, cursor: "pointer" }}
@@ -2388,128 +2163,6 @@ const CreateBusiness = ({
               ) : (
                 "Generate Questions"
               )}
-              <Icon
-                name="arrow"
-                size={15}
-              />
-            </button>
-          </div>
-        </section>
-      )}
-      {step === 2 && (
-        <section className="create-business-card">
-          <div className="create-card-heading">
-            <div className="create-heading-icon">
-              <Icon
-                name="questions"
-                size={22}
-              />
-            </div>
-            <div>
-              <h2>
-                AI Questions
-              </h2>
-              <p>
-                Select as many questions as you want for this business.
-              </p>
-            </div>
-          </div>
-          {isGeneratingQuestions ? (
-            <div className="create-loading-state">
-              <div className="create-spinner" />
-              <h3>
-                Generating questions...
-              </h3>
-              <p>
-                Creating questions for {
-                  formData.businessType
-                }
-                {selectedSpecialization &&
-                  selectedSpecialization !== "General"
-                  ? ` → ${selectedSpecialization}`
-                  : ""}
-                .
-              </p>
-            </div>
-          ) : (
-            <>
-              {errors.questions && (
-                <div className="create-question-error">
-                  {errors.questions}
-                </div>
-              )}
-              <div className="questions-selection-header">
-                <div>
-                  <strong>
-                    Select questions
-                  </strong>
-                  <span>
-                    Choose any number out of {aiQuestions.length}
-                  </span>
-                </div>
-                <div className="questions-selection-count">
-                  {formData.selectedQuestions.length} / {aiQuestions.length} selected
-                </div>
-              </div>
-              <div className="ai-question-list">
-                {displayedQuestions.map(
-                  (question, index) => (
-                    <button
-                      type="button"
-                      key={question.id}
-                      className={`ai-question-item ${formData.selectedQuestions.includes(
-                        question.id
-                      )
-                        ? "selected"
-                        : ""
-                        }`}
-                      onClick={() =>
-                        handleQuestionToggle(
-                          question.id
-                        )
-                      }
-                    >
-                      <span className="ai-question-number">
-                        {String(index + 1).padStart(2, "0")}
-                      </span>
-                      <span className="ai-question-content">
-                        <strong>
-                          {question.question}
-                        </strong>
-                        <span className="ai-question-content">
-                          <strong>
-                            {question.question}
-                          </strong>
-                        </span>
-                      </span>
-                      <span className="ai-question-check">
-                        {formData.selectedQuestions.includes(
-                          question.id
-                        )
-                          ? "✓"
-                          : ""}
-                      </span>
-                    </button>
-                  )
-                )}
-              </div>
-            </>
-          )}
-          <div className="create-card-footer">
-            <button
-              type="button"
-              className="create-cancel-button"
-              onClick={handleBack}
-            >
-              Back
-            </button>
-            <button
-              type="button"
-              className="generate-questions-button"
-              onClick={handleContinue}
-              disabled={isGeneratingQuestions}
-            >
-              Continue
               <Icon
                 name="arrow"
                 size={15}
@@ -2803,11 +2456,11 @@ const CreateBusiness = ({
             <div className="review-selected-header">
               <div>
                 <h3>
-                  Selected AI Questions
+                  All 30 AI Questions
                 </h3>
 
                 <p>
-                  These {selectedQuestionObjects.length} questions will be stored with this business and shown to customers scanning its QR code.
+                  All {selectedQuestionObjects.length} generated questions will be stored with this business. Three questions will be automatically selected for each customer QR scan.
                 </p>
               </div>
 
@@ -2880,148 +2533,168 @@ const CreateBusiness = ({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={
-            categoryManager.mode === "category"
-              ? "Add category"
-              : categoryManager.mode === "businessType"
-                ? "Add business type"
-                : "Add specialization"
-          }
+          aria-label="Manage categories"
           onMouseDown={(event) => {
-            if (
-              event.target ===
-              event.currentTarget
-            ) {
-              closeCategoryManager();
-            }
+            if (event.target === event.currentTarget) closeCategoryManager();
           }}
           style={{
             position: "fixed",
             inset: 0,
             zIndex: 9999,
-            background: "rgba(15, 23, 42, 0.42)",
+            background: "rgba(15, 23, 42, 0.48)",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
-            padding: "24px",
+            padding: "20px",
           }}
         >
-          <div
-            style={{
-              width: "100%",
-              maxWidth: "500px",
-              background: "#ffffff",
-              borderRadius: "18px",
-              boxShadow: "0 24px 70px rgba(15, 23, 42, 0.22)",
-              padding: "26px",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                alignItems: "flex-start",
-                justifyContent: "space-between",
-                gap: "16px",
-                marginBottom: "20px",
-              }}
-            >
+          <div style={{
+            width: "100%",
+            maxWidth: "900px",
+            maxHeight: "90vh",
+            overflowY: "auto",
+            background: "#fff",
+            borderRadius: "18px",
+            boxShadow: "0 24px 70px rgba(15, 23, 42, 0.22)",
+            padding: "26px",
+          }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: "16px", marginBottom: "18px" }}>
               <div>
-                <h2 style={{ margin: 0, color: "#15264a", fontSize: "22px" }}>
-                  {categoryManager.mode === "category"
-                    ? "Add New Category"
-                    : categoryManager.mode === "businessType"
-                      ? "Add Business Type"
-                      : "Add Specialization"}
+                <h2 style={{ margin: 0, color: "#15264a", fontSize: "23px" }}>
+                  {managerTab === "options" ? (editingCategory ? `Edit Category – ${editingCategory}` : "Add New Category") : "Manage Categories"}
                 </h2>
                 <p style={{ margin: "7px 0 0", color: "#71809d", fontSize: "14px", lineHeight: 1.5 }}>
-                  {categoryManager.mode === "category"
-                    ? "Create a new category and optionally add its first business type and specialization."
-                    : categoryManager.mode === "businessType"
-                      ? `Add a business type to ${formData.category}.`
-                      : `Add a specialization to ${formData.category}.`}
+                  Create categories, or manage the business types and specializations inside each category.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={closeCategoryManager}
-                aria-label="Close"
-                style={{ border: "none", background: "transparent", color: "#7a879f", fontSize: "26px", lineHeight: 1, cursor: "pointer", padding: "0 2px" }}
-              >
-                ×
-              </button>
+              <button type="button" onClick={closeCategoryManager} aria-label="Close"
+                style={{ border: 0, background: "transparent", color: "#7a879f", fontSize: "27px", cursor: "pointer" }}>×</button>
             </div>
-            {categoryManager.mode === "category" && (
-              <div className="create-field" style={{ marginBottom: "15px" }}>
-                <label>
-                  Category Name
-                  <span>*</span>
+
+            <div style={{ display: "flex", gap: "10px", borderBottom: "1px solid #e8edf4", marginBottom: "18px" }}>
+              <button type="button" onClick={() => { setManagerTab("categories"); setEditingCategory(""); setCategoryManagerError(""); }}
+                style={{ border: 0, borderBottom: managerTab === "categories" ? "3px solid #2878ee" : "3px solid transparent", background: "transparent", padding: "11px 15px", color: managerTab === "categories" ? "#2878ee" : "#53627b", fontWeight: 700, cursor: "pointer" }}>
+                Categories
+              </button>
+             
+              {managerTab === "categories" && (
+                <button type="button" onClick={() => {
+                  setEditingCategory("");
+                  setNewCategoryName("");
+                  setCategoryDraft({ types: [], specializations: [], includeOther: false });
+                  setManagerTab("options");
+                  setCategoryManagerError("");
+                }}
+                  style={{ marginLeft: "auto", alignSelf: "center", border: 0, borderRadius: "9px", background: "linear-gradient(135deg, #2878ee, #7252e9)", color: "#fff", padding: "10px 15px", fontWeight: 700, cursor: "pointer" }}>
+                  + Add Category
+                </button>
+              )}
+            </div>
+
+            {managerTab === "categories" ? (
+              <div style={{ display: "grid", gap: "10px" }}>
+                {Object.entries(allCategoryConfig).map(([category, config]) => (
+                  <div key={category} style={{ display: "flex", alignItems: "center", gap: "12px", border: "1px solid #e5e9ef", borderRadius: "12px", padding: "13px 15px" }}>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <strong style={{ display: "block", color: "#172744" }}>{category}</strong>
+                      <span style={{ color: "#64748b", fontSize: "13px" }}>
+                        {config.types.filter((value) => value !== "Other").length} business types · {config.specializations.filter((value) => value !== "Other").length} specializations
+                        {config.includeOther ? " · Other enabled" : ""}
+                      </span>
+                    </div>
+                    <button type="button" onClick={() => beginEditCategory(category)}
+                      style={{ border: "1px solid #dce3ec", borderRadius: "9px", background: "#fff", color: "#263750", padding: "9px 13px", fontWeight: 600, cursor: "pointer" }}>
+                      ✎ Edit
+                    </button>
+                    <button type="button" onClick={() => deleteCategory(category)} aria-label={`Delete ${category}`}
+                      style={{ border: "0", borderRadius: "9px", background: "#fff0f2", color: "#9f1239", padding: "9px 12px", fontWeight: 700, cursor: "pointer" }}>
+                      🗑
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div>
+                {!editingCategory && (
+                  <div className="create-field" style={{ marginBottom: "17px" }}>
+                    <label>Category Name <span>*</span></label>
+                    <input value={newCategoryName} onChange={(event) => setNewCategoryName(event.target.value)} placeholder="e.g. Pet Care" autoFocus />
+                  </div>
+                )}
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "18px" }}>
+                  <div>
+                    <label style={{ display: "block", color: "#172744", fontWeight: 700, marginBottom: "8px" }}>Business Types ({categoryDraft.types.length})</label>
+                    <div style={{ display: "flex", gap: "8px" }}>
+                      <input value={newBusinessType} onChange={(event) => setNewBusinessType(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addDraftValue("types"); } }} placeholder="Add business type" style={{ minWidth: 0, flex: 1 }} />
+                      <button type="button" onClick={() => addDraftValue("types")} style={{ border: 0, borderRadius: "9px", background: "linear-gradient(135deg, #2878ee, #7252e9)", color: "#fff", padding: "0 14px", fontWeight: 700 }}>+ Add</button>
+                    </div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "12px" }}>
+                      {categoryDraft.types.map((value) => (
+                        <span key={value} style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#f1f3f8", borderRadius: "9px", padding: "8px 10px", color: "#172744", fontSize: "13px" }}>
+                          {value}
+                          <button type="button" onClick={() => removeDraftValue("types", value)} aria-label={`Remove ${value}`} style={{ border: 0, background: "transparent", color: "#64748b", cursor: "pointer", fontSize: "17px" }}>×</button>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <label style={{ display: "block", color: "#172744", fontWeight: 700, marginBottom: "8px" }}>Specializations ({categoryDraft.specializations.length})</label>
+                    <div style={{ display: "flex", gap: "8px" }}>
+                      <input value={newSpecialization} onChange={(event) => setNewSpecialization(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); addDraftValue("specializations"); } }} placeholder="Add specialization" style={{ minWidth: 0, flex: 1 }} />
+                      <button type="button" onClick={() => addDraftValue("specializations")} style={{ border: 0, borderRadius: "9px", background: "linear-gradient(135deg, #2878ee, #7252e9)", color: "#fff", padding: "0 14px", fontWeight: 700 }}>+ Add</button>
+                    </div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginTop: "12px" }}>
+                      {categoryDraft.specializations.map((value) => (
+                        <span key={value} style={{ display: "inline-flex", alignItems: "center", gap: "8px", background: "#f1f3f8", borderRadius: "9px", padding: "8px 10px", color: "#172744", fontSize: "13px" }}>
+                          {value}
+                          <button type="button" onClick={() => removeDraftValue("specializations", value)} aria-label={`Remove ${value}`} style={{ border: 0, background: "transparent", color: "#64748b", cursor: "pointer", fontSize: "17px" }}>×</button>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                <label style={{ display: "flex", alignItems: "center", gap: "11px", marginTop: "24px", padding: "14px", borderRadius: "10px", background: "#f3f6ff", color: "#172744", cursor: "pointer" }}>
+                  <input type="checkbox" checked={categoryDraft.includeOther} onChange={(event) => setCategoryDraft((current) => ({ ...current, includeOther: event.target.checked }))} />
+                  <span>
+                    <strong style={{ display: "block" }}>Include “Other” option</strong>
+                    <small style={{ color: "#64748b" }}>Adds “Other” at the end of both Business Type and Specialization lists.</small>
+                  </span>
                 </label>
-                <input
-                  type="text"
-                  value={newCategoryName}
-                  onChange={(event) => setNewCategoryName(event.target.value)}
-                  placeholder="e.g. Pet Care"
-                  autoFocus
-                />
               </div>
             )}
-            {(categoryManager.mode === "category" || categoryManager.mode === "businessType") && (
-              <div className="create-field" style={{ marginBottom: "15px" }}>
-                <label>
-                  {categoryManager.mode === "category" ? "First Business Type" : "Business Type"}
-                  {categoryManager.mode === "category" && (
-                    <span style={{ fontWeight: 400 }}> (optional)</span>
-                  )}
-                  {categoryManager.mode === "businessType" && <span>*</span>}
-                </label>
-                <input
-                  type="text"
-                  value={newBusinessType}
-                  onChange={(event) => setNewBusinessType(event.target.value)}
-                  placeholder={categoryManager.mode === "category" ? "e.g. Pet Grooming" : "e.g. Mobile Grooming"}
-                  autoFocus={categoryManager.mode === "businessType"}
-                />
-              </div>
-            )}
-            {(categoryManager.mode === "category" || categoryManager.mode === "specialization") && (
-              <div className="create-field" style={{ marginBottom: "15px" }}>
-                <label>
-                  {categoryManager.mode === "category" ? "First Specialization" : "Specialization"}
-                  {categoryManager.mode === "category" && (
-                    <span style={{ fontWeight: 400 }}> (optional)</span>
-                  )}
-                  {categoryManager.mode === "specialization" && <span>*</span>}
-                </label>
-                <input
-                  type="text"
-                  value={newSpecialization}
-                  onChange={(event) => setNewSpecialization(event.target.value)}
-                  placeholder={categoryManager.mode === "category" ? "e.g. Dog Grooming" : "e.g. Puppy Grooming"}
-                  autoFocus={categoryManager.mode === "specialization"}
-                />
-              </div>
-            )}
+
             {categoryManagerError && (
-              <div style={{ color: "#d14343", background: "#fff3f3", border: "1px solid #ffd5d5", borderRadius: "10px", padding: "10px 12px", fontSize: "13px", lineHeight: 1.4, marginBottom: "16px" }}
-              >
+              <div style={{ color: "#b4233f", background: "#fff3f3", border: "1px solid #ffd5d5", borderRadius: "10px", padding: "10px 12px", fontSize: "13px", marginTop: "16px" }}>
                 {categoryManagerError}
               </div>
             )}
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "8px" }}>
-              <button
-                type="button"
-                onClick={closeCategoryManager}
-                style={{ height: "44px", padding: "0 18px", borderRadius: "10px", border: "1px solid #dce4f0", background: "#ffffff", color: "#596780", fontWeight: 600, cursor: "pointer" }}
-              >
-                Cancel
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px", marginTop: "22px" }}>
+              <button type="button" onClick={() => {
+                if (managerTab === "options") {
+                  setManagerTab("categories");
+                  setEditingCategory("");
+                  setCategoryManagerError("");
+                } else closeCategoryManager();
+              }}
+                style={{ height: "44px", padding: "0 18px", borderRadius: "10px", border: "1px solid #dce4f0", background: "#fff", color: "#596780", fontWeight: 600, cursor: "pointer" }}>
+                {managerTab === "options" ? "Back" : "Cancel"}
               </button>
-              <button
-                type="button"
-                onClick={handleSaveCategoryManager}
-                style={{ height: "44px", padding: "0 20px", borderRadius: "10px", border: "none", background: "linear-gradient(135deg, #2878ee, #7252e9)", color: "#ffffff", fontWeight: 700, cursor: "pointer" }}
-              >
-                + Add
-              </button>
+              {managerTab === "options" && (
+                <button type="button" onClick={saveCategoryDraft}
+                  style={{ height: "44px", padding: "0 20px", borderRadius: "10px", border: 0, background: "linear-gradient(135deg, #2878ee, #7252e9)", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
+                  {editingCategory ? "Save Changes" : "Create Category"}
+                </button>
+              )}
+              {managerTab === "categories" && (
+                <button type="button" onClick={closeCategoryManager}
+                  style={{ height: "44px", padding: "0 20px", borderRadius: "10px", border: 0, background: "linear-gradient(135deg, #2878ee, #7252e9)", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
+                  Done
+                </button>
+              )}
             </div>
           </div>
         </div>
